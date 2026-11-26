@@ -1,0 +1,125 @@
+import hashlib
+from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlparse
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pymongo.errors import DuplicateKeyError
+
+from app.db.mongodb import items_collection,notes_collection
+from app.core.dependencies import get_current_user
+from app.models.item_model import ItemCreate, ItemListOut, ItemStatus, ItemType
+
+router = APIRouter()
+LIST_PROJECTION = {"transcript": 0, "raw_text": 0, "key_points": 0, "action_items": 0}
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def detect_source(url: str) -> tuple[str, str, str]:
+    u = urlparse(url)
+    host = u.netloc.lower().removeprefix("www.").removeprefix("m.")
+    video_id = None
+
+    if host == "youtu.be":
+        video_id = u.path.lstrip("/") or None
+    elif host in ("youtube.com", "music.youtube.com"):
+        if u.path == "/watch":
+            video_id = parse_qs(u.query).get("v", [None])[0]
+        else:
+            parts = u.path.split("/")  
+            if len(parts) > 2 and parts[1] in ("shorts", "embed"):
+                video_id = parts[2] or None
+
+    if video_id:
+        return "youtube", video_id, host
+
+    clean = f"{host}{u.path.rstrip('/')}"
+    return "article", hashlib.sha256(clean.encode()).hexdigest(), host
+
+
+@router.get("/items", response_model=list[ItemListOut], response_model_by_alias=False)
+async def get_items(
+    item_type: ItemType | None = Query(None, alias="type"),
+    status: ItemStatus | None = None,
+    tag: str | None = None,
+    q: str | None = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+):
+    query: dict = {"user_id": current_user["_id"]}  
+    if item_type:
+        query["type"] = item_type.value
+    if status:
+        query["status"] = status.value
+    if tag:
+        query["tags"] = tag.strip().lower()
+    if q:
+        query["$text"] = {"$search": q}
+
+    cursor = (
+        items_collection.find(query, LIST_PROJECTION)
+        .sort("created_at", -1)
+        .skip((page - 1) * limit)
+        .limit(limit)
+    )
+    return   cursor.to_list(length=limit)
+
+
+@router.post("/items", status_code=202, response_model=ItemListOut, response_model_by_alias=False)
+async def create_item(body: ItemCreate, current_user: dict = Depends(get_current_user)):
+    url = str(body.url)
+    item_type, source_id, host = detect_source(url)
+
+    item = {
+        "user_id": current_user["_id"], 
+        "type": item_type,
+        "url": url,
+        "source_id": source_id,
+        "title": host,  
+        "thumbnail": None,
+        "author": None,
+        "duration_seconds": None,
+        "status": ItemStatus.processing.value,
+        "error": None,
+        "retry_count": 0,
+        "summary": None,
+        "key_points": [],
+        "action_items": [],
+        "transcript": [],
+        "raw_text": None,
+        "tags": [],
+        "collection_ids": [],
+        "created_at": now(),
+        "updated_at": now(),
+        "processed_at": None,
+    }
+
+    try:
+        result =   items_collection.insert_one(item)
+    except DuplicateKeyError:
+        existing =   items_collection.find_one(
+            {"user_id": current_user["_id"], "source_id": source_id}, {"_id": 1}
+        )
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "Already saved", "item_id": str(existing["_id"])},
+        )
+    item["_id"] = result.inserted_id
+
+    
+    if body.note and body.note.strip():
+        notes_collection.insert_one({
+            "user_id": current_user["_id"],
+            "item_id": result.inserted_id,
+            "title": None,
+            "content": body.note.strip(),
+            "created_at": now(),
+            "updated_at": now(),
+        })
+
+
+
+    return item
