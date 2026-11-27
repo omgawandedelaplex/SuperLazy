@@ -21,7 +21,7 @@ app.include_router(user.router)
 app.include_router(item.router)
 
 
-@app.get("health")
+@app.get("/health")
 def health():
     return {"message":"OK"}
 
