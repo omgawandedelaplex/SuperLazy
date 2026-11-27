@@ -1,0 +1,33 @@
+
+name: Deploy SuperLazy to AWS
+
+# Trigger workflow when code is pushed to main
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Deploy Application
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # Step 1: Download repository code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 2: Connect to EC2 and deploy
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/SuperLazy
+            git pull origin main
+            docker compose build
+            docker compose up -d
+            docker compose ps
