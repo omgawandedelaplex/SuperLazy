@@ -1,10 +1,14 @@
-function Button({ title ,type= "button",disabled = false }) {
+function Button({ title, type = "button", disabled = false, className = "" }) {
   return (
-    <div className="">
-      <button className="cursor-pointer h-10 min-w-20 px-4 bg-blue-700 text-white py-1.5 text-center mr-2 rounded-xl">
-        {title}
-      </button>
-    </div>
+    <button
+      type={type}
+      disabled={disabled}
+      className={`h-10 min-w-20 rounded-xl bg-blue-700 px-4 py-1.5 text-center text-white ${
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+      } ${className}`}
+    >
+      {title}
+    </button>
   );
 }
 

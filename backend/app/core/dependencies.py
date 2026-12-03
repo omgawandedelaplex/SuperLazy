@@ -20,6 +20,6 @@ def get_current_user(access_token:str |None = Cookie(default=None))->dict:
     except (jwt.PyJWTError , InvalidId, KeyError):
         raise HTTPException(status_code=401,detail="invalid or expired token")
     if not user:
-        raise HTTPException(status_code="401" ,detail="user not found")
+        raise HTTPException(status_code=401, detail="user not found")
     
     return user

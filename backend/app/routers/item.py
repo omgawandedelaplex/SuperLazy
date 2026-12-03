@@ -65,7 +65,7 @@ async def get_items(
         .skip((page - 1) * limit)
         .limit(limit)
     )
-    return   cursor.to_list(length=limit)
+    return list(cursor)
 
 
 @router.post("/items", status_code=202, response_model=ItemListOut, response_model_by_alias=False)

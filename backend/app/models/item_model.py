@@ -16,7 +16,7 @@ class ItemType(str, Enum):
 class ItemStatus(str, Enum):
     processing = "processing"
     done = "done"
-    failed = "failed"  
+    failed = "failed"
 
 
 class ItemCreate(BaseModel):

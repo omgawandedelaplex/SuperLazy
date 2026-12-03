@@ -1,7 +1,6 @@
 
 name: Deploy SuperLazy to AWS
 
-# Trigger workflow when code is pushed to main
 on:
   push:
     branches:
@@ -14,11 +13,9 @@ jobs:
 
     steps:
 
-      # Step 1: Download repository code
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Step 2: Connect to EC2 and deploy
       - name: Deploy to EC2
         uses: appleboy/ssh-action@v1.2.0
         with:
