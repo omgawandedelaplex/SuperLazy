@@ -2,12 +2,20 @@ import hashlib
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from bson import ObjectId
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pymongo.errors import DuplicateKeyError
 
-from app.db.mongodb import items_collection,notes_collection
+from app.db.mongodb import items_collection, notes_collection
 from app.core.dependencies import get_current_user
-from app.models.item_model import ItemCreate, ItemListOut, ItemStatus, ItemType
+from app.models.item_model import (
+    ItemCreate,
+    ItemDetailOut,
+    ItemListOut,
+    ItemStatus,
+    ItemType,
+)
+from app.services.job import process_item
 
 router = APIRouter()
 LIST_PROJECTION = {"transcript": 0, "raw_text": 0, "key_points": 0, "action_items": 0}
@@ -28,8 +36,8 @@ def detect_source(url: str) -> tuple[str, str, str]:
         if u.path == "/watch":
             video_id = parse_qs(u.query).get("v", [None])[0]
         else:
-            parts = u.path.split("/")  
-            if len(parts) > 2 and parts[1] in ("shorts", "embed"):
+            parts = u.path.split("/")
+            if len(parts) > 2 and parts[1] in ("shorts", "embed", "live"):
                 video_id = parts[2] or None
 
     if video_id:
@@ -49,7 +57,7 @@ async def get_items(
     limit: int = Query(20, ge=1, le=100),
     current_user: dict = Depends(get_current_user),
 ):
-    query: dict = {"user_id": current_user["_id"]}  
+    query: dict = {"user_id": current_user["_id"]}
     if item_type:
         query["type"] = item_type.value
     if status:
@@ -68,17 +76,40 @@ async def get_items(
     return list(cursor)
 
 
+@router.get("/items/{item_id}", response_model=ItemDetailOut, response_model_by_alias=False)
+async def get_item(item_id: str, current_user: dict = Depends(get_current_user)):
+    if not ObjectId.is_valid(item_id):
+        raise HTTPException(status_code=404, detail="Item not found")
+
+    item = items_collection.find_one(
+        {"_id": ObjectId(item_id), "user_id": current_user["_id"]},
+        {"raw_text": 0},
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    note = notes_collection.find_one(
+        {"item_id": ObjectId(item_id), "user_id": current_user["_id"]},
+        {"content": 1},
+    )
+    item["note"] = note["content"] if note else None
+    return item
+
+
 @router.post("/items", status_code=202, response_model=ItemListOut, response_model_by_alias=False)
-async def create_item(body: ItemCreate, current_user: dict = Depends(get_current_user)):
+async def create_item(
+    body: ItemCreate,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(get_current_user),
+):
     url = str(body.url)
     item_type, source_id, host = detect_source(url)
 
     item = {
-        "user_id": current_user["_id"], 
+        "user_id": current_user["_id"],
         "type": item_type,
         "url": url,
         "source_id": source_id,
-        "title": host,  
+        "title": host,
         "thumbnail": None,
         "author": None,
         "duration_seconds": None,
@@ -98,28 +129,32 @@ async def create_item(body: ItemCreate, current_user: dict = Depends(get_current
     }
 
     try:
-        result =   items_collection.insert_one(item)
+        result = items_collection.insert_one(item)
     except DuplicateKeyError:
-        existing =   items_collection.find_one(
+        existing = items_collection.find_one(
             {"user_id": current_user["_id"], "source_id": source_id}, {"_id": 1}
         )
         raise HTTPException(
             status_code=409,
-            detail={"message": "Already saved", "item_id": str(existing["_id"])},
+            detail={
+                "message": "Already saved",
+                "item_id": str(existing["_id"]) if existing else None,
+            },
         )
     item["_id"] = result.inserted_id
 
-    
     if body.note and body.note.strip():
-        notes_collection.insert_one({
-            "user_id": current_user["_id"],
-            "item_id": result.inserted_id,
-            "title": None,
-            "content": body.note.strip(),
-            "created_at": now(),
-            "updated_at": now(),
-        })
+        notes_collection.insert_one(
+            {
+                "user_id": current_user["_id"],
+                "item_id": result.inserted_id,
+                "title": None,
+                "content": body.note.strip(),
+                "created_at": now(),
+                "updated_at": now(),
+            }
+        )
 
-
-
+    # Runs after the 202 response is sent, so the user never waits for the LLM.
+    background_tasks.add_task(process_item, result.inserted_id)
     return item

@@ -33,7 +33,21 @@ class ItemListOut(BaseModel):
     author: str | None = None
     duration_seconds: int | None = None
     status: ItemStatus
+    error: str | None = None
     summary: str | None = None
     tags: list[str] = []
     collection_ids: list[PyObjectId] = []
     created_at: datetime
+
+
+class TranscriptSegment(BaseModel):
+    text: str
+    start: float
+    duration: float
+
+
+class ItemDetailOut(ItemListOut):
+    key_points: list[str] = []
+    action_items: list[str] = []
+    transcript: list[TranscriptSegment] = Field(default_factory=list)
+    note: str | None = None

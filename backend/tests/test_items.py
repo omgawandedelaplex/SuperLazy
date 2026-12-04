@@ -25,6 +25,12 @@ def test_detect_source_youtu_be():
     assert (source_type, source_id, host) == ("youtube", "abc123", "youtu.be")
 
 
+def test_detect_source_youtube_live():
+    source_type, source_id, host = item.detect_source("https://youtube.com/live/abc123")
+
+    assert (source_type, source_id, host) == ("youtube", "abc123", "youtube.com")
+
+
 def test_detect_source_article():
     url = "https://example.com/article/"
     source_type, source_id, host = item.detect_source(url)
@@ -71,6 +77,31 @@ def test_get_items_filters_and_paginates(monkeypatch):
     )
 
     assert result == []
+
+
+def test_get_item_includes_transcript_without_raw_text(monkeypatch):
+    item_id = "507f1f77bcf86cd799439011"
+    transcript = [{"text": "Hello", "start": 0.0, "duration": 1.5}]
+    projections = []
+
+    def find_one(query, projection):
+        projections.append(projection)
+        return {"_id": item_id, "transcript": transcript}
+
+    monkeypatch.setattr(item.items_collection, "find_one", find_one)
+    monkeypatch.setattr(
+        item.notes_collection,
+        "find_one",
+        lambda query, projection: {"content": "My note"},
+    )
+
+    result = asyncio.run(
+        item.get_item(item_id, {"_id": "user-id"})
+    )
+
+    assert projections == [{"raw_text": 0}]
+    assert result["transcript"] == transcript
+    assert result["note"] == "My note"
 
 
 def test_create_item_success(monkeypatch):

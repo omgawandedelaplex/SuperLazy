@@ -5,6 +5,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import Dashboard from "./components/Dashboard";
 import ProtectedRoutes from "./components/ProtectedRoutes";
 import Signup from "./components/Signup";
+import ItemDetail from "./components/ItemDetail";
 
 function App() {
   return (
@@ -20,6 +21,14 @@ function App() {
             element={
               <ProtectedRoutes>
                 <Dashboard />
+              </ProtectedRoutes>
+            }
+          ></Route>
+          <Route
+            path="/items/:itemId"
+            element={
+              <ProtectedRoutes>
+                <ItemDetail />
               </ProtectedRoutes>
             }
           ></Route>
