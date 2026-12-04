@@ -86,3 +86,4 @@ websockets==17.4
 xxhash==4.1.0
 youtube-transcript-api==1.2.6
 zstandard==0.25.0
+requests
