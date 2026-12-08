@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import { useState } from "react";
 import Button from "./Button";
 import api from "../api/api";
 import { useAuth } from "../AuthContext/authContext";
@@ -10,7 +10,7 @@ function Signup() {
   let [email, setEmail] = useState("");
   let [full_name, setName] = useState("");
   let [password, setPassword] = useState("");
-  let { user, setUser, loading } = useAuth();
+  let { user,loading } = useAuth();
   let navigate = useNavigate();
   let handleSubmit = async (e) => {
     e.preventDefault();

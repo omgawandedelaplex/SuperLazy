@@ -8,6 +8,13 @@ const TYPE_ICONS = {
   note: "ri-sticky-note-line",
 };
 
+const TYPE_LABELS = { youtube: "YouTube", article: "Article", note: "Note" };
+
+const MAX_TAGS = 3;
+
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f6b5e]";
+
 function summaryText(item) {
   if (item.summary) return item.summary;
   if (item.status === "processing") return "Reading and summarizing this item...";
@@ -15,16 +22,28 @@ function summaryText(item) {
   return "No summary available.";
 }
 
+function metaText(item) {
+  return [
+    TYPE_LABELS[item.type] || item.type,
+    item.duration_seconds != null && `${Math.max(1, Math.round(item.duration_seconds / 60))} min`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function Notecard({ items }) {
-  return items.map((item) => (
-    <article
-      key={item.id}
-      className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white transition hover:border-stone-300 hover:shadow-sm"
-    >
+  return items.map((item) => {
+    const meta = metaText(item);
+    const tags = item.tags ?? [];
+    const hiddenTagCount = tags.length - MAX_TAGS;
+    const showStatus = item.status === "processing" || item.status === "failed";
+
+    return (
       <Link
+        key={item.id}
         to={`/items/${item.id}`}
-        className="block flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
         aria-label={`View details for ${item.title}`}
+        className={`flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200/80 transition-shadow hover:shadow-md ${FOCUS_RING}`}
       >
         <div className="aspect-video bg-stone-100">
           {item.thumbnail ? (
@@ -36,38 +55,38 @@ function Notecard({ items }) {
           )}
         </div>
 
-        <div className="p-4">
-          <StatusLabel status={item.status} />
-          <h3 className="mt-2 line-clamp-2 font-semibold text-stone-900">{item.title}</h3>
-          <p className="mt-1 line-clamp-3 text-sm text-stone-600">{summaryText(item)}</p>
+        <div className="flex flex-1 flex-col p-4">
+          {showStatus && (
+            <div className="mb-2">
+              <StatusLabel status={item.status} />
+            </div>
+          )}
 
-          {item.tags?.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-1.5">
-              {item.tags.map((tag) => (
+          <h3 className="line-clamp-2 text-base font-semibold text-stone-900">{item.title}</h3>
+          {meta && <p className="mt-1 text-xs text-stone-600">{meta}</p>}
+          <p className="mt-2 line-clamp-2 text-sm text-stone-600">{summaryText(item)}</p>
+
+          {tags.length > 0 && (
+            <ul className="mt-auto flex flex-wrap gap-1.5 pt-3">
+              {tags.slice(0, MAX_TAGS).map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600"
+                  className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs text-stone-700"
                 >
                   {tag}
                 </li>
               ))}
+              {hiddenTagCount > 0 && (
+                <li className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs text-stone-700">
+                  +{hiddenTagCount}
+                </li>
+              )}
             </ul>
           )}
         </div>
       </Link>
-
-      {item.url && (
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noreferrer"
-          className="border-t border-stone-100 px-4 py-2 text-sm text-stone-500 hover:text-stone-900"
-        >
-          Open source
-        </a>
-      )}
-    </article>
-  ));
+    );
+  });
 }
 
 export default Notecard;

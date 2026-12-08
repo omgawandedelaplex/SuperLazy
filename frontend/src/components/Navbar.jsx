@@ -1,13 +1,18 @@
-import React from "react";
 import "remixicon/fonts/remixicon.css";
 import Button from "./Button";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext/authContext";
-import api from "../api/api"; 
+import api from "../api/api";
+
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f6b5e]";
+
+const NAV_LINKS = ["Home", "Library", "Collections", "Tags", "Ask Brain"];
 
 function Navbar() {
   const { setUser, user, loading } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   const handleLogout = async () => {
     try {
@@ -18,43 +23,46 @@ function Navbar() {
     }
   };
 
-  const navLinks = ["Home", "Library", "Collections", "Tags", "Ask Brain"];
-
   return (
-    <header className=" sticky top-0 z-50 bg-white/80 backdrop-blur border-b border-gray-200">
-      <nav className=" mx-auto flex h-16 max-w-7xl items-center justify-between px-6">    
-        <Link to="/" className="flex items-center gap-2">
-          <i className="ri-brain-line text-2xl text-blue-600"></i>
-          <h3 className="text-xl font-extrabold tracking-tight text-gray-900">
-            SecondBrain
-          </h3>
+    <header className="sticky top-0 z-50 border-b border-stone-200 bg-white/80 backdrop-blur">
+      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+        <Link to="/dashboard" className={`flex items-center gap-2 rounded ${FOCUS_RING}`}>
+          <i className="ri-brain-line text-2xl text-[#0f6b5e]" aria-hidden="true"></i>
+          <h3 className="text-xl font-extrabold tracking-tight text-stone-900">SecondBrain</h3>
         </Link>
 
         {loading ? null : user ? (
           <>
-            
-            <div className="hidden md:flex items-center gap-1">
-              {navLinks.map((item) => (
-                <a
-                  key={item}
-                  href="#"
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-blue-50 hover:text-blue-600"
-                >
-                  {item}
-                </a>
-              ))}
+            <div className="hidden items-center gap-2 md:flex">
+              {NAV_LINKS.map((label) => {
+                // Only Home has its own page so far; the rest still open the dashboard.
+                const current = label === "Home" && pathname === "/dashboard";
+                return (
+                  <Link
+                    key={label}
+                    to="/dashboard"
+                    aria-current={current ? "page" : undefined}
+                    className={`border-b-2 px-3 py-1.5 text-sm font-medium transition-colors ${FOCUS_RING} ${
+                      current
+                        ? "border-[#0f6b5e] text-[#0f6b5e]"
+                        : "border-transparent text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 text-gray-700">
-                <i className="ri-account-circle-line text-3xl text-gray-500"></i>
-                <p className="hidden sm:block text-sm font-medium">
-                  {user.full_name}
-                </p>
+              <div className="flex items-center gap-2 text-stone-700">
+                <i className="ri-account-circle-line text-3xl text-stone-500" aria-hidden="true"></i>
+                <p className="hidden text-sm font-medium sm:block">{user.full_name}</p>
               </div>
               <button
+                type="button"
                 onClick={handleLogout}
-                className="cursor-pointer rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 active:scale-95"
+                className={`cursor-pointer rounded-full border border-stone-300 px-4 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-900 ${FOCUS_RING}`}
               >
                 Logout
               </button>

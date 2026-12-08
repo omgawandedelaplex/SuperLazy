@@ -1,11 +1,41 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import api from "../api/api";
 import Notecard from "./Notecard";
+
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f6b5e]";
+
+const FIELD =
+  "rounded-xl border border-stone-300 bg-white px-4 text-stone-900 placeholder:text-stone-500 focus:border-[#0f6b5e] focus:outline-none focus:ring-2 focus:ring-[#0f6b5e]/20";
+
+const SORT_OPTIONS = [
+  ["newest", "Newest"],
+  ["oldest", "Oldest"],
+  ["title", "A to Z"],
+];
+
+const time = (item) => Date.parse(item.created_at) || 0;
+
+const SORTERS = {
+  newest: (a, b) => time(b) - time(a),
+  oldest: (a, b) => time(a) - time(b),
+  title: (a, b) => (a.title || "").localeCompare(b.title || ""),
+};
+
+// Search and sort only appear once the library is big enough to need them.
+const CONTROLS_MIN_ITEMS = 4;
+
+function SkeletonCard() {
+  return <div className="h-80 animate-pulse rounded-2xl bg-stone-200/70" aria-hidden="true" />;
+}
 
 function Dashboard() {
   const [items, setItems] = useState([]);
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("newest");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -31,7 +61,8 @@ function Dashboard() {
   }, []);
 
   // While anything is still processing, check again every 4 seconds.
-  const hasProcessing = items.some((item) => item.status === "processing");
+  const processingCount = items.filter((item) => item.status === "processing").length;
+  const hasProcessing = processingCount > 0;
 
   useEffect(() => {
     if (!hasProcessing) return;
@@ -47,6 +78,21 @@ function Dashboard() {
 
     return () => clearInterval(timer);
   }, [hasProcessing]);
+
+  const showControls = items.length >= CONTROLS_MIN_ITEMS;
+
+  const visibleItems = useMemo(() => {
+    if (!showControls) return items;
+    const needle = query.trim().toLowerCase();
+    const matches = needle
+      ? items.filter(
+          (item) =>
+            item.title?.toLowerCase().includes(needle) ||
+            item.tags?.some((tag) => tag.toLowerCase().includes(needle)),
+        )
+      : items;
+    return [...matches].sort(SORTERS[sort]);
+  }, [items, showControls, query, sort]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -64,6 +110,7 @@ function Dashboard() {
       ]);
       setUrl("");
       setNote("");
+      setNoteOpen(false);
     } catch (requestError) {
       const detail = requestError.response?.data?.detail;
       setError(
@@ -75,47 +122,93 @@ function Dashboard() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <h1 className="text-2xl font-semibold">Save something to remember</h1>
-        <p className="mt-1 text-sm text-stone-500">
-          Paste a link. It gets summarized and tagged for you.
-        </p>
+  const noteLabel = noteOpen ? "Hide note" : note.trim() ? "Edit note" : "Add note";
 
-        <form onSubmit={handleSubmit} className="mt-6">
+  return (
+    <div className="min-h-screen bg-[#f6f5f1] text-stone-900">
+      <main className="mx-auto max-w-6xl px-5 pb-10 pt-6">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight">Save something to remember</h1>
+          <p className="mt-1 text-sm text-stone-600">
+            Paste a link. It gets summarized and tagged for you.
+          </p>
+        </header>
+
+        <form
+          onSubmit={handleSubmit}
+          className="mt-4 rounded-2xl bg-white p-3 ring-1 ring-stone-200/80"
+        >
           <div className="flex flex-col gap-3 sm:flex-row">
-            <input
-              type="url"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-4 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900"
-              placeholder="Paste a YouTube link"
-              aria-label="YouTube link"
-              required
-            />
+            <div className="relative flex-1">
+              <svg
+                viewBox="0 0 20 20"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8 12a4 4 0 0 0 5.66 0l2.5-2.5a4 4 0 0 0-5.66-5.66L9.5 5M12 8a4 4 0 0 0-5.66 0l-2.5 2.5a4 4 0 0 0 5.66 5.66L10.5 15"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <input
+                type="url"
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                className={`min-h-11 w-full pl-11 ${FIELD}`}
+                placeholder="Paste a YouTube or article link"
+                aria-label="YouTube or article link"
+                required
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setNoteOpen((open) => !open)}
+              aria-expanded={noteOpen}
+              aria-controls="note-field"
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-300 px-4 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 ${FOCUS_RING}`}
+            >
+              <svg
+                viewBox="0 0 20 20"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 16l1-4 8.5-8.5a1.4 1.4 0 0 1 2 2L7 14l-3 2z"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {noteLabel}
+            </button>
+
             <button
               type="submit"
               disabled={saving}
-              className="min-h-11 rounded-lg bg-stone-900 px-6 text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className={`min-h-11 rounded-xl bg-[#0f6b5e] px-7 font-semibold text-white transition-colors hover:bg-[#0c574c] disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
             >
               {saving ? "Saving..." : "Save"}
             </button>
           </div>
 
-          <details className="mt-3 text-sm">
-            <summary className="cursor-pointer text-stone-500 hover:text-stone-900">
-              Add a note
-            </summary>
+          {noteOpen && (
             <textarea
+              id="note-field"
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              className="mt-2 min-h-20 w-full resize-y rounded-lg border border-stone-300 bg-white px-4 py-2 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900"
+              className={`mt-3 min-h-20 w-full resize-y py-2 ${FIELD}`}
               placeholder="Optional note"
               aria-label="Optional note"
               maxLength={20000}
             />
-          </details>
+          )}
         </form>
 
         {error && (
@@ -127,21 +220,83 @@ function Dashboard() {
           </p>
         )}
 
-        <h2 className="mt-10 text-sm font-semibold uppercase tracking-wide text-stone-500">
-          Your library
-        </h2>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              Your library
+              {!loading && items.length > 0 && (
+                <span className="rounded-full bg-stone-200/70 px-2.5 py-0.5 text-xs font-medium text-stone-700">
+                  {items.length}
+                </span>
+              )}
+            </h2>
+
+            {hasProcessing && (
+              <p className="flex items-center gap-2 text-sm text-stone-600" role="status">
+                <span
+                  className="h-2 w-2 animate-pulse rounded-full bg-[#0f6b5e]"
+                  aria-hidden="true"
+                />
+                Processing {processingCount} {processingCount === 1 ? "item" : "items"}...
+              </p>
+            )}
+          </div>
+
+          {showControls && (
+            <div className="flex gap-2">
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className={`min-h-10 w-full text-sm sm:w-56 ${FIELD}`}
+                placeholder="Search title or tag"
+                aria-label="Search your library"
+              />
+              <select
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+                className={`min-h-10 text-sm ${FIELD}`}
+                aria-label="Sort your library"
+              >
+                {SORT_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
 
         {loading ? (
-          <p className="mt-4 text-stone-500" role="status">
-            Loading your saved items...
-          </p>
-        ) : items.length ? (
-          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Notecard items={items} />
+          <div
+            className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            role="status"
+            aria-label="Loading your saved items"
+          >
+            {Array.from({ length: 6 }, (_, index) => (
+              <SkeletonCard key={index} />
+            ))}
           </div>
-        ) : !error ? (
-          <p className="mt-4 text-stone-500">No saved items yet. Add a link above to get started.</p>
-        ) : null}
+        ) : items.length === 0 ? (
+          !error && (
+            <div className="mt-4 rounded-2xl border border-dashed border-stone-300 px-6 py-12 text-center">
+              <p className="font-semibold">Your library is empty</p>
+              <p className="mt-1 text-sm text-stone-600">
+                Paste a link above to save your first item.
+              </p>
+            </div>
+          )
+        ) : visibleItems.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-stone-300 px-6 py-12 text-center">
+            <p className="font-semibold">No items match your search</p>
+            <p className="mt-1 text-sm text-stone-600">Try a different word or clear the search.</p>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Notecard items={visibleItems} />
+          </div>
+        )}
       </main>
     </div>
   );
