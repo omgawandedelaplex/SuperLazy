@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
 import Login from "./components/Login";
 import Navbar from "./components/Navbar";
-import { Link, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import Dashboard from "./components/Dashboard";
 import ProtectedRoutes from "./components/ProtectedRoutes";
 import Signup from "./components/Signup";
