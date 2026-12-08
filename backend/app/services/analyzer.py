@@ -8,9 +8,6 @@ from app.models.analysis_model import ItemAnalysis
 
 load_dotenv()
 
-MIN_CHARS = 200
-MAX_CHARS = 12000
-
 
 class TextTooShort(Exception):
     pass
@@ -36,6 +33,6 @@ def get_chain():
 
 def analyze(text):
     text = (text or "").strip()
-    if len(text) < MIN_CHARS:
+    if len(text) < 200:
         raise TextTooShort()
-    return get_chain().invoke({"text": text[:MAX_CHARS]})
+    return get_chain().invoke({"text": text[:12000]})

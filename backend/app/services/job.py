@@ -4,7 +4,6 @@ from app.db.mongodb import items_collection
 from app.services.analyzer import analyze
 from app.services.transcript import get_title, get_transcript
 
-# Error class name -> message the user will see in item.error
 FRIENDLY_ERRORS = {
     "TranscriptsDisabled": "This video has captions turned off",
     "NoTranscriptFound": "No English or Hindi captions found for this video",
