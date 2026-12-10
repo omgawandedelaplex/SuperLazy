@@ -1,7 +1,7 @@
 import hashlib
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
-
+from math import ceil
 from bson import ObjectId
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pymongo.errors import DuplicateKeyError
@@ -14,6 +14,7 @@ from app.models.item_model import (
     ItemListOut,
     ItemStatus,
     ItemType,
+    ItemPageOut
 )
 from app.services.job import process_item
 
@@ -47,7 +48,11 @@ def detect_source(url: str) -> tuple[str, str, str]:
     return "article", hashlib.sha256(clean.encode()).hexdigest(), host
 
 
-@router.get("/items", response_model=list[ItemListOut], response_model_by_alias=False)
+@router.get(
+    "/items",
+    response_model=ItemPageOut,
+    response_model_by_alias=False,
+)
 async def get_items(
     item_type: ItemType | None = Query(None, alias="type"),
     status: ItemStatus | None = None,
@@ -58,22 +63,42 @@ async def get_items(
     current_user: dict = Depends(get_current_user),
 ):
     query: dict = {"user_id": current_user["_id"]}
+
+    # Apply filters
     if item_type:
         query["type"] = item_type.value
+
     if status:
         query["status"] = status.value
+
     if tag:
         query["tags"] = tag.strip().lower()
+
     if q:
         query["$text"] = {"$search": q}
 
+    total = items_collection.count_documents(query)
+
+    total_pages = ceil(total / limit) if total > 0 else 0
+
+ 
     cursor = (
         items_collection.find(query, LIST_PROJECTION)
         .sort("created_at", -1)
         .skip((page - 1) * limit)
         .limit(limit)
     )
-    return list(cursor)
+
+    items = list(cursor)
+
+    return {
+        "items": items,
+        "page": page,
+        "limit": limit,
+        "total": total,
+        "total_pages": total_pages,
+    }
+
 
 
 @router.get("/items/{item_id}", response_model=ItemDetailOut, response_model_by_alias=False)

@@ -51,3 +51,11 @@ class ItemDetailOut(ItemListOut):
     action_items: list[str] = []
     transcript: list[TranscriptSegment] = Field(default_factory=list)
     note: str | None = None
+    
+    
+class ItemPageOut(BaseModel):
+    items: list[ItemListOut]
+    page: int
+    limit: int
+    total: int
+    total_pages: int
