@@ -30,6 +30,5 @@ services:
       - qdrant_data:/qdrant/storage
     expose:
       - "6333"
-
-  volumes:
-    qdrant_data:
+volumes:
+  qdrant_data:
