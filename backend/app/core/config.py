@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES :int = 30
     GROQ_API_KEY: str = ""
     SUPADATA_API_KEY: str
-
+    QDRANT_URL:str
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8"
