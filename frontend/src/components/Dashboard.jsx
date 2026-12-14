@@ -25,7 +25,6 @@ const SORTERS = {
   title: (a, b) => (a.title || "").localeCompare(b.title || ""),
 };
 
-// Search and sort only appear once the library is big enough to need them.
 const CONTROLS_MIN_ITEMS = 4;
 
 function SkeletonCard() {
@@ -56,7 +55,6 @@ function Dashboard() {
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
 
-  // Fetch items whenever the current page changes.
   useEffect(() => {
     let active = true;
 
@@ -95,7 +93,6 @@ function Dashboard() {
     };
   }, [page]);
 
-  // While anything is still processing, check again every 4 seconds.
   const processingCount = items.filter(
     (item) => item.status === "processing"
   ).length;
