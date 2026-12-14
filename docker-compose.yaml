@@ -21,3 +21,15 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: superlazy-qdrant
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    expose:
+      - "6333"
+
+  volumes:
+    qdrant_data:
