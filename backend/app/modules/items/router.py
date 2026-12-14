@@ -8,7 +8,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.db.mongodb import items_collection, notes_collection
 from app.core.dependencies import get_current_user
-from app.models.item_model import (
+from app.modules.items.schema import (
     ItemCreate,
     ItemDetailOut,
     ItemListOut,
@@ -16,7 +16,7 @@ from app.models.item_model import (
     ItemType,
     ItemPageOut
 )
-from app.services.job import process_item
+from app.modules.youtube.processor import process_item
 
 router = APIRouter()
 LIST_PROJECTION = {"transcript": 0, "raw_text": 0, "key_points": 0, "action_items": 0}

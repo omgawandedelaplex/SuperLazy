@@ -4,8 +4,8 @@ from fastapi import HTTPException, Response
 
 import pytest
 
-from app.models.user_model import CreateUser, UserLogin
-from app.routers import auth
+from app.modules.users.schema import CreateUser, UserLogin
+from app.modules.auth import router as auth
 
 
 def test_register_user_success(monkeypatch):

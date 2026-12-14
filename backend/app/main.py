@@ -1,5 +1,8 @@
 from fastapi import FastAPI
-from app.routers import auth,user,item,chat
+from app.modules.auth import router as auth
+from app.modules.users import router as user
+from app.modules.items import router as item
+from app.modules.chat import router as chat
 from fastapi.middleware.cors import CORSMiddleware
 
 

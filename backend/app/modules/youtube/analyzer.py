@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 
-from app.models.analysis_model import ItemAnalysis
+from app.modules.youtube.schema import ItemAnalysis
 
 load_dotenv()
 

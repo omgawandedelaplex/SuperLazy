@@ -2,7 +2,7 @@ from fastapi import Depends, HTTPException,APIRouter
 from bson import ObjectId
 from bson.errors import InvalidId
 from app.db.mongodb import users_collection
-from app.models.user_model import UserOut
+from app.modules.users.schema import UserOut
 from app.core.config import settings
 from app.core.dependencies import get_current_user
 

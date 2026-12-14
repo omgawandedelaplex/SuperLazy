@@ -266,3 +266,26 @@ def get_title(video_id):
             video_id,
         )
         return None
+
+
+
+
+
+
+def create_chunks(transcript):
+
+    # Convert transcript segments into one text
+    full_text = " ".join(
+        segment["text"] for segment in transcript
+    )
+
+    # Create splitter
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=500,
+        chunk_overlap=100
+    )
+
+    # Split transcript
+    chunks = splitter.split_text(full_text)
+
+    return chunks

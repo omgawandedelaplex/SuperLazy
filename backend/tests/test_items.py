@@ -7,8 +7,8 @@ import pytest
 from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError
 
-from app.models.item_model import ItemCreate, ItemStatus, ItemType
-from app.routers import item
+from app.modules.items.schema import ItemCreate, ItemStatus, ItemType
+from app.modules.items import router as item
 
 
 def test_detect_source_youtube():

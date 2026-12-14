@@ -2,7 +2,7 @@ from bson import ObjectId
 from fastapi import HTTPException
 import pytest
 
-from app.routers import user
+from app.modules.users import router as user
 
 
 def test_get_current_user_alias():

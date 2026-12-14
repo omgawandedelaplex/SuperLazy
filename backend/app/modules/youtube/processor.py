@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 
+from tomlkit import item
+from app.modules.rag.ingestion import process_video_embedding
 from app.db.mongodb import items_collection
-from app.services.analyzer import analyze
-from app.services.transcript import get_title, get_transcript
+from app.modules.youtube.analyzer import analyze
+from app.modules.youtube.transcript import get_title, get_transcript
 
 FRIENDLY_ERRORS = {
     "TranscriptsDisabled": "This video has captions turned off",
@@ -70,6 +72,12 @@ def process_item(item_id):
             fields["title"] = title[:300]
 
         items_collection.update_one({"_id": item_id}, {"$set": fields})
+        # Generate and store video embeddings
+        process_video_embedding(
+            transcript=segments,
+            item_id=str(item["_id"]),
+            user_id=str(item["user_id"])
+        )
 
     except Exception as e:
         name = type(e).__name__
