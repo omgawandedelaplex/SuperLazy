@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 
-from tomlkit import item
 from app.modules.rag.ingestion import process_video_embedding
 from app.db.mongodb import items_collection
 from app.modules.youtube.analyzer import analyze
