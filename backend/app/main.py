@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from app.routers import auth,user,item
+from app.routers import auth,user,item,chat
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -19,6 +19,7 @@ app.include_router(auth.router)
 
 app.include_router(user.router)
 app.include_router(item.router)
+app.include_router(chat.router)
 
 
 @app.get("/health")
