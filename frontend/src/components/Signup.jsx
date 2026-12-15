@@ -1,88 +1,90 @@
 import { useState } from "react";
-import Button from "./Button";
+import { Link, useNavigate } from "react-router-dom";
+
 import api from "../api/api";
-import { useAuth } from "../AuthContext/authContext";
-import { useNavigate } from "react-router-dom";
+import AuthLayout, {
+  ErrorMessage,
+  Field,
+  PasswordField,
+  SubmitButton,
+  getErrorMessage,
+} from "./AuthLayout";
 
 function Signup() {
-  let [submitting, setSubmitting] = useState(false);
-  let [error, setError] = useState("");
-  let [email, setEmail] = useState("");
-  let [full_name, setName] = useState("");
-  let [password, setPassword] = useState("");
-  let { user,loading } = useAuth();
-  let navigate = useNavigate();
-  let handleSubmit = async (e) => {
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSubmitting(true);
-    
+
     try {
-      await api.post("/register", { full_name, email, password });
+      await api.post("/register", { full_name: fullName, email, password });
       navigate("/login", { replace: true });
-      setName("");
-      setEmail("");
-      setPassword("");
     } catch (err) {
-      setError(err.response?.data.detail || "Something went wrong");
-    } finally {
+      setError(getErrorMessage(err));
       setSubmitting(false);
     }
-    console.log(user);
-    console.log(loading);
   };
 
   return (
-    <>
-      <div className="flex justify-center items-center h-1/2 mt-30">
-        <form onSubmit={handleSubmit}>
-          <div className="border-2 rounded-md border-gray-600 w-xl h-1/2 p-4 flex flex-col gap-2 md:max-w-xl">
-            <h1 className="text-center font-bold">Sign UP TO SecondBrain</h1>
-            <input
-              onChange={(e) => {
-                setName(e.target.value);
-              }}
-              value={full_name}
-              className="border rounded-xl p-2"
-              placeholder="Enter your Full Name"
-              type="text"
-              required
-            />
-            <input
-              onChange={(e) => {
-                setEmail(e.target.value);
-              }}
-              value={email}
-              className="border rounded-xl p-2"
-              placeholder="Enter your Email"
-              type="email"
-              required
-              autoComplete="email"
-            />
-            <input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="border rounded-xl p-2"
-              placeholder="Enter your password"
-              type="password"
-              required
-              autoComplete="current-password"
-            />
-            {error && (
-              <p className=" text-red-600 text-sm " role="alert">
-                {" "}
-                {error}
-              </p>
-            )}
-            <Button
-              title={submitting ? "signing un..." : "SignUp"}
-              type="submit"
-              disabled={submitting}
-            />
-          </div>
-        </form>
-      </div>
-    </>
+    <AuthLayout
+      title="Create your account"
+      subtitle="Start asking questions about your videos."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link to="/login" className="font-medium text-teal-700 hover:underline">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field
+          label="Full name"
+          id="full-name"
+          type="text"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          placeholder="Your name"
+          autoComplete="name"
+          required
+          autoFocus
+        />
+        <Field
+          label="Email"
+          id="email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          autoComplete="email"
+          required
+        />
+        <PasswordField
+          id="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Create a password"
+          autoComplete="new-password"
+          minLength={8}
+          hint="Use at least 8 characters."
+          required
+        />
+
+        <ErrorMessage>{error}</ErrorMessage>
+
+        <SubmitButton loading={submitting}>
+          {submitting ? "Creating account..." : "Create account"}
+        </SubmitButton>
+      </form>
+    </AuthLayout>
   );
 }
 

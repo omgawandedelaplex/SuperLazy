@@ -1,5 +1,4 @@
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone,timedelta
 from app.modules.rag.ingestion import process_video_embedding
 from app.db.mongodb import items_collection
 from app.modules.youtube.analyzer import analyze
@@ -22,19 +21,21 @@ def now():
 
 
 def fail(item_id, message):
+    current_time = now()
+
     items_collection.update_one(
         {"_id": item_id},
         {
             "$set": {
                 "status": "failed",
                 "error": message,
-                "updated_at": now(),
-                "processed_at": now(),
+                "updated_at": current_time,
+                "processed_at": current_time,
+                "delete_at": current_time + timedelta(hours=24)
             },
             "$inc": {"retry_count": 1},
         },
     )
-
 
 def process_item(item_id):
     try:

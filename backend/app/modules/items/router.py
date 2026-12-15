@@ -121,6 +121,7 @@ async def get_item(item_id: str, current_user: dict = Depends(get_current_user))
 
 
 @router.post("/items", status_code=202, response_model=ItemListOut, response_model_by_alias=False)
+
 async def create_item(
     body: ItemCreate,
     background_tasks: BackgroundTasks,
@@ -155,17 +156,25 @@ async def create_item(
 
     try:
         result = items_collection.insert_one(item)
+
     except DuplicateKeyError:
         existing = items_collection.find_one(
-            {"user_id": current_user["_id"], "source_id": source_id}, {"_id": 1}
+            {
+                "user_id": current_user["_id"],
+                "type": item_type,
+                "source_id": source_id,
+            },
+            {"_id": 1}
         )
+
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "Already saved",
+                "message": "This video has already been saved",
                 "item_id": str(existing["_id"]) if existing else None,
             },
         )
+
     item["_id"] = result.inserted_id
 
     if body.note and body.note.strip():
@@ -179,6 +188,7 @@ async def create_item(
                 "updated_at": now(),
             }
         )
+
 
     # Runs after the 202 response is sent, so the user never waits for the LLM.
     background_tasks.add_task(process_item, result.inserted_id)

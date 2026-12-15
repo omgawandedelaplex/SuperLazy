@@ -5,10 +5,8 @@ from qdrant_client.models import Filter, FieldCondition, MatchValue
 
 def search_chunks(question, user_id):
 
-    # Generate embedding for the question
     question_vector = embeddings.embed_query(question)
 
-    # Search in Qdrant
     results = client.query_points(
         collection_name=COLLECTION_NAME,
         query=question_vector,
@@ -23,7 +21,6 @@ def search_chunks(question, user_id):
         limit=5
     ).points
 
-    # Return matching text chunks
     chunks = []
 
     for result in results:
