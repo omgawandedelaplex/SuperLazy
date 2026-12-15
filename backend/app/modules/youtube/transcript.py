@@ -23,9 +23,7 @@ class TranscriptProviderError(Exception):
 
 
 def supadata_request(url, params=None):
-    """
-    Send an authenticated GET request to Supadata.
-    """
+    
 
     api_key = os.getenv("SUPADATA_API_KEY")
 
