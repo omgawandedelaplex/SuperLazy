@@ -15,6 +15,18 @@ const NAV_HEIGHT = "4rem";
 const STORAGE_PREFIX = "secondbrain-chat";
 const MAX_STORED_MESSAGES = 100;
 
+// crypto.randomUUID only exists on HTTPS/localhost, so fall back to getRandomValues
+function newId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 function loadChat(key) {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -101,7 +113,7 @@ function ChatWindow({ userId }) {
   const [error, setError] = useState("");
   const [lastMessage, setLastMessage] = useState("");
   const [conversationId, setConversationId] = useState(
-    () => saved?.conversationId ?? crypto.randomUUID()
+    () => saved?.conversationId ?? newId()
   );
 
   const bottomRef = useRef(null);
@@ -169,7 +181,7 @@ function ChatWindow({ userId }) {
     setMessages([]);
     setError("");
     setInput("");
-    setConversationId(crypto.randomUUID());
+    setConversationId(newId());
   };
 
   const isEmpty = messages.length === 0 && !loading;
