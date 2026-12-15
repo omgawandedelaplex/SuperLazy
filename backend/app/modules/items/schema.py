@@ -11,6 +11,7 @@ class ItemType(str, Enum):
     youtube = "youtube"
     article = "article"
     note = "note"
+    pdf = "pdf"
 
 
 class ItemStatus(str, Enum):
