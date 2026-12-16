@@ -6,6 +6,7 @@ from app.modules.rag.generation import ask_brain
 router = APIRouter(tags=["Chat"])
 
 
+
 @router.post("/chat", response_model=ChatResponse)
 def chat(
     request: ChatRequest,
@@ -14,12 +15,12 @@ def chat(
     try:
         user_id = str(current_user["_id"])
 
-        answer = ask_brain(
+        result = ask_brain(
             question=request.message,
             user_id=user_id
         )
 
-        return ChatResponse(answer=answer)
+        return ChatResponse(**result)
 
     except HTTPException:
         raise

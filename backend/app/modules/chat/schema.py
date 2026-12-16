@@ -1,10 +1,20 @@
-from pydantic import BaseModel,Field
+
+from pydantic import BaseModel, Field
+
+
+class Citation(BaseModel):
+    source_id: str
+    item_id: str
+    title: str
+    content_type: str
+    page_number: int | None = None
+    timestamp: float | None = None
+
 
 class ChatResponse(BaseModel):
-    answer:str
-    
+    answer: str
+    citations: list[Citation] = Field(default_factory=list)
+
+
 class ChatRequest(BaseModel):
-    message:str =Field(min_length =1, max_length=5000)
-    
-    
-    
+    message: str = Field(min_length=1, max_length=5000)
