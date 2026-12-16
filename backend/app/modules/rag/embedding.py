@@ -1,5 +1,11 @@
+
 from langchain_huggingface import HuggingFaceEmbeddings
-from qdrant_client.models import PointStruct, Filter, FieldCondition, MatchValue
+from qdrant_client.models import (
+    PointStruct,
+    Filter,
+    FieldCondition,
+    MatchValue
+)
 from app.db.qdrant import client, COLLECTION_NAME
 from uuid import uuid4
 
@@ -18,6 +24,10 @@ def generate_embeddings(chunks, item_id, user_id):
                 FieldCondition(
                     key="item_id",
                     match=MatchValue(value=str(item_id))
+                ),
+                FieldCondition(
+                    key="user_id",
+                    match=MatchValue(value=str(user_id))
                 )
             ]
         ),
@@ -26,12 +36,10 @@ def generate_embeddings(chunks, item_id, user_id):
 
     if existing[0]:
         print("Embeddings already exist. Skipping.")
-        return
+        return 0
 
-    
     vectors = embeddings.embed_documents(chunks)
 
-   
     points = []
 
     for chunk, vector in zip(chunks, vectors):
@@ -48,9 +56,133 @@ def generate_embeddings(chunks, item_id, user_id):
             )
         )
 
+    if not points:
+        return 0
+
     client.upsert(
         collection_name=COLLECTION_NAME,
         points=points
     )
 
-    print("Embeddings generated and stored successfully!")
+    print(f"Stored {len(points)} embeddings successfully!")
+
+    return len(points)
+
+
+def generate_video_embeddings(chunks, item_id, user_id):
+
+    existing = client.scroll(
+        collection_name=COLLECTION_NAME,
+        scroll_filter=Filter(
+            must=[
+                FieldCondition(
+                    key="item_id",
+                    match=MatchValue(value=str(item_id))
+                ),
+                FieldCondition(
+                    key="user_id",
+                    match=MatchValue(value=str(user_id))
+                )
+            ]
+        ),
+        limit=1
+    )
+
+    if existing[0]:
+        print("Video embeddings already exist. Skipping.")
+        return 0
+
+    if not chunks:
+        return 0
+
+    texts = [chunk["text"] for chunk in chunks]
+
+    vectors = embeddings.embed_documents(texts)
+
+    points = []
+
+    for chunk, vector in zip(chunks, vectors):
+
+        points.append(
+            PointStruct(
+                id=str(uuid4()),
+                vector=vector,
+                payload={
+                    "text": chunk["text"],
+                    "item_id": str(item_id),
+                    "user_id": str(user_id),
+                    "content_type": "video",
+                    "start_time": chunk["start_time"],
+                    "end_time": chunk["end_time"],
+                    "chunk_index": chunk["chunk_index"]
+                }
+            )
+        )
+
+    client.upsert(
+        collection_name=COLLECTION_NAME,
+        points=points
+    )
+
+    print(f"Stored {len(points)} video embeddings successfully!")
+
+    return len(points)
+
+
+def generate_pdf_embeddings(chunks, item_id, user_id):
+
+    existing = client.scroll(
+        collection_name=COLLECTION_NAME,
+        scroll_filter=Filter(
+            must=[
+                FieldCondition(
+                    key="item_id",
+                    match=MatchValue(value=str(item_id))
+                ),
+                FieldCondition(
+                    key="user_id",
+                    match=MatchValue(value=str(user_id))
+                )
+            ]
+        ),
+        limit=1
+    )
+
+    if existing[0]:
+        print("PDF embeddings already exist. Skipping.")
+        return 0
+
+    if not chunks:
+        return 0
+
+    texts = [chunk["text"] for chunk in chunks]
+
+    vectors = embeddings.embed_documents(texts)
+
+    points = []
+
+    for chunk, vector in zip(chunks, vectors):
+
+        points.append(
+            PointStruct(
+                id=str(uuid4()),
+                vector=vector,
+                payload={
+                    "text": chunk["text"],
+                    "item_id": str(item_id),
+                    "user_id": str(user_id),
+                    "content_type": "pdf",
+                    "page_number": chunk["page_number"],
+                    "chunk_index": chunk["chunk_index"]
+                }
+            )
+        )
+
+    client.upsert(
+        collection_name=COLLECTION_NAME,
+        points=points
+    )
+
+    print(f"Stored {len(points)} PDF embeddings successfully!")
+
+    return len(points)

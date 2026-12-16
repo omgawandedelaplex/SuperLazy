@@ -3,9 +3,21 @@ from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 from math import ceil
 from bson import ObjectId
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import (
+    UploadFile,
+    File,
+    Form,
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+)
 from pymongo.errors import DuplicateKeyError
-
+import os
+import tempfile
+from pathlib import Path
+from uuid import uuid4
 from app.db.mongodb import items_collection, notes_collection
 from app.core.dependencies import get_current_user
 from app.modules.items.schema import (
@@ -14,10 +26,14 @@ from app.modules.items.schema import (
     ItemListOut,
     ItemStatus,
     ItemType,
-    ItemPageOut
+    ItemPageOut,
 )
 from app.modules.youtube.processor import process_item
-
+from app.storage.r2 import upload_pdf
+from app.modules.pdf.processor import extract_pdf_pages
+from io import BytesIO
+from app.storage.r2 import upload_pdf, delete_pdf
+from app.modules.pdf.service import process_pdf_item
 router = APIRouter()
 LIST_PROJECTION = {"transcript": 0, "raw_text": 0, "key_points": 0, "action_items": 0}
 
@@ -81,7 +97,6 @@ async def get_items(
 
     total_pages = ceil(total / limit) if total > 0 else 0
 
- 
     cursor = (
         items_collection.find(query, LIST_PROJECTION)
         .sort("created_at", -1)
@@ -100,8 +115,9 @@ async def get_items(
     }
 
 
-
-@router.get("/items/{item_id}", response_model=ItemDetailOut, response_model_by_alias=False)
+@router.get(
+    "/items/{item_id}", response_model=ItemDetailOut, response_model_by_alias=False
+)
 async def get_item(item_id: str, current_user: dict = Depends(get_current_user)):
     if not ObjectId.is_valid(item_id):
         raise HTTPException(status_code=404, detail="Item not found")
@@ -120,8 +136,9 @@ async def get_item(item_id: str, current_user: dict = Depends(get_current_user))
     return item
 
 
-@router.post("/items", status_code=202, response_model=ItemListOut, response_model_by_alias=False)
-
+@router.post(
+    "/items", status_code=202, response_model=ItemListOut, response_model_by_alias=False
+)
 async def create_item(
     body: ItemCreate,
     background_tasks: BackgroundTasks,
@@ -164,7 +181,7 @@ async def create_item(
                 "type": item_type,
                 "source_id": source_id,
             },
-            {"_id": 1}
+            {"_id": 1},
         )
 
         raise HTTPException(
@@ -189,7 +206,161 @@ async def create_item(
             }
         )
 
-
     # Runs after the 202 response is sent, so the user never waits for the LLM.
     background_tasks.add_task(process_item, result.inserted_id)
     return item
+
+
+@router.post("/items/upload", status_code=202)
+async def upload_pdf_item(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    note: str | None = Form(None),
+    current_user: dict = Depends(get_current_user),
+):
+    # 1. Validate extension
+    if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are allowed"
+        )
+
+    # 2. Validate content type
+    if file.content_type != "application/pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file type"
+        )
+
+    # 3. Read file
+    content = await file.read()
+
+    if not content:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded PDF is empty"
+        )
+
+    # 4. Validate PDF signature
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PDF file"
+        )
+
+    # 5. Generate SHA-256 hash
+    file_hash = hashlib.sha256(content).hexdigest()
+
+    user_id = current_user["_id"]
+
+    # 6. Check duplicate
+    existing_item = items_collection.find_one({
+        "user_id": user_id,
+        "type": "pdf",
+        "source_id": file_hash
+    })
+
+    if existing_item:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "This PDF has already been uploaded",
+                "item_id": str(existing_item["_id"])
+            }
+        )
+
+    # 7. Generate item ID and R2 storage key
+    item_id = ObjectId()
+
+    object_key = f"users/{user_id}/pdfs/{item_id}.pdf"
+
+    # 8. Upload PDF to R2
+    try:
+        upload_pdf(
+            BytesIO(content),
+            object_key
+        )
+
+        # 9. Prepare MongoDB document
+        item = {
+            "_id": item_id,
+            "user_id": user_id,
+            "type": "pdf",
+            "url": None,
+            "source_id": file_hash,
+            "storage_key": object_key,
+            "title": file.filename,
+            "thumbnail": None,
+            "author": None,
+            "duration_seconds": None,
+            "status": ItemStatus.processing.value,
+            "error": None,
+            "retry_count": 0,
+            "summary": None,
+            "key_points": [],
+            "action_items": [],
+            "transcript": [],
+            "raw_text": None,
+            "tags": [],
+            "collection_ids": [],
+            "created_at": now(),
+            "updated_at": now(),
+            "processed_at": None,
+        }
+
+        # 10. Insert into MongoDB
+        result = items_collection.insert_one(item)
+
+        background_tasks.add_task(
+            process_pdf_item,
+            result.inserted_id
+        )
+        # 11. Save optional note
+        if note and note.strip():
+            notes_collection.insert_one({
+                "user_id": user_id,
+                "item_id": item_id,
+                "title": None,
+                "content": note.strip(),
+                "created_at": now(),
+                "updated_at": now(),
+            })
+
+        return {
+            "message": "PDF uploaded successfully",
+            "item_id": str(item_id),
+            "title": file.filename,
+            "status": item["status"]
+        }
+
+    except DuplicateKeyError:
+        # Another request may have inserted the same PDF meanwhile
+        delete_pdf(object_key)
+
+        existing_item = items_collection.find_one({
+            "user_id": user_id,
+            "type": "pdf",
+            "source_id": file_hash
+        })
+
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "This PDF has already been uploaded",
+                "item_id": str(existing_item["_id"]) if existing_item else None
+            }
+        )
+
+    except Exception as e:
+        # Clean up R2 if MongoDB insertion or another operation fails
+        try:
+            delete_pdf(object_key)
+        except Exception as cleanup_error:
+            print(f"R2 cleanup failed: {cleanup_error}")
+
+        print(f"PDF upload failed: {e}")
+
+        raise HTTPException(
+            status_code=500,
+            detail="PDF upload failed"
+        )
