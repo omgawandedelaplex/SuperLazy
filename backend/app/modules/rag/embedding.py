@@ -1,24 +1,38 @@
 
+from uuid import uuid4
+
 from langchain_huggingface import HuggingFaceEmbeddings
+from fastembed import SparseTextEmbedding
+
 from qdrant_client.models import (
     PointStruct,
     Filter,
     FieldCondition,
-    MatchValue
+    MatchValue,
+    SparseVector
 )
-from app.db.qdrant import client, COLLECTION_NAME
-from uuid import uuid4
+
+from app.db.qdrant import client, HYBRID_COLLECTION_NAME
 
 
+# Dense embedding model
 embeddings = HuggingFaceEmbeddings(
     model_name="sentence-transformers/all-MiniLM-L6-v2"
+)
+
+# Sparse embedding model (BM25)
+sparse_embeddings = SparseTextEmbedding(
+    model_name="Qdrant/bm25"
 )
 
 
 def generate_embeddings(chunks, item_id, user_id):
 
+    if not chunks:
+        return 0
+
     existing = client.scroll(
-        collection_name=COLLECTION_NAME,
+        collection_name=HYBRID_COLLECTION_NAME,
         scroll_filter=Filter(
             must=[
                 FieldCondition(
@@ -38,16 +52,28 @@ def generate_embeddings(chunks, item_id, user_id):
         print("Embeddings already exist. Skipping.")
         return 0
 
-    vectors = embeddings.embed_documents(chunks)
+    # Generate dense vectors
+    dense_vectors = embeddings.embed_documents(chunks)
+
+    # Generate sparse vectors
+    sparse_vectors = list(sparse_embeddings.passage_embed(chunks))
 
     points = []
 
-    for chunk, vector in zip(chunks, vectors):
+    for chunk, dense_vector, sparse_vector in zip(
+        chunks, dense_vectors, sparse_vectors
+    ):
 
         points.append(
             PointStruct(
                 id=str(uuid4()),
-                vector=vector,
+                vector={
+                    "dense": dense_vector,
+                    "sparse": SparseVector(
+                        indices=sparse_vector.indices.tolist(),
+                        values=sparse_vector.values.tolist()
+                    )
+                },
                 payload={
                     "text": chunk,
                     "item_id": str(item_id),
@@ -59,20 +85,40 @@ def generate_embeddings(chunks, item_id, user_id):
     if not points:
         return 0
 
-    client.upsert(
-        collection_name=COLLECTION_NAME,
-        points=points
-    )
+    print(f"Total points prepared: {len(points)}")
 
-    print(f"Stored {len(points)} embeddings successfully!")
+    batch_size = 100
+
+    for i in range(0, len(points), batch_size):
+
+        batch = points[i:i + batch_size]
+
+        print(
+            f"Starting Qdrant batch {i // batch_size + 1}, "
+            f"size: {len(batch)}"
+        )
+
+        client.upsert(
+            collection_name=HYBRID_COLLECTION_NAME,
+            points=batch,
+            wait=True
+        )
+
+        print(
+            f"Successfully uploaded batch "
+            f"{i // batch_size + 1}"
+        )
 
     return len(points)
 
 
 def generate_video_embeddings(chunks, item_id, user_id):
 
+    if not chunks:
+        return 0
+
     existing = client.scroll(
-        collection_name=COLLECTION_NAME,
+        collection_name=HYBRID_COLLECTION_NAME,
         scroll_filter=Filter(
             must=[
                 FieldCondition(
@@ -92,21 +138,30 @@ def generate_video_embeddings(chunks, item_id, user_id):
         print("Video embeddings already exist. Skipping.")
         return 0
 
-    if not chunks:
-        return 0
-
     texts = [chunk["text"] for chunk in chunks]
 
-    vectors = embeddings.embed_documents(texts)
+    # Generate dense vectors
+    dense_vectors = embeddings.embed_documents(texts)
+
+    # Generate sparse vectors
+    sparse_vectors = list(sparse_embeddings.passage_embed(texts))
 
     points = []
 
-    for chunk, vector in zip(chunks, vectors):
+    for chunk, dense_vector, sparse_vector in zip(
+        chunks, dense_vectors, sparse_vectors
+    ):
 
         points.append(
             PointStruct(
                 id=str(uuid4()),
-                vector=vector,
+                vector={
+                    "dense": dense_vector,
+                    "sparse": SparseVector(
+                        indices=sparse_vector.indices.tolist(),
+                        values=sparse_vector.values.tolist()
+                    )
+                },
                 payload={
                     "text": chunk["text"],
                     "item_id": str(item_id),
@@ -120,19 +175,22 @@ def generate_video_embeddings(chunks, item_id, user_id):
         )
 
     client.upsert(
-        collection_name=COLLECTION_NAME,
+        collection_name=HYBRID_COLLECTION_NAME,
         points=points
     )
 
-    print(f"Stored {len(points)} video embeddings successfully!")
+    print(f"Stored {len(points)} hybrid video embeddings successfully!")
 
     return len(points)
 
 
 def generate_pdf_embeddings(chunks, item_id, user_id):
 
+    if not chunks:
+        return 0
+
     existing = client.scroll(
-        collection_name=COLLECTION_NAME,
+        collection_name=HYBRID_COLLECTION_NAME,
         scroll_filter=Filter(
             must=[
                 FieldCondition(
@@ -152,21 +210,30 @@ def generate_pdf_embeddings(chunks, item_id, user_id):
         print("PDF embeddings already exist. Skipping.")
         return 0
 
-    if not chunks:
-        return 0
-
     texts = [chunk["text"] for chunk in chunks]
 
-    vectors = embeddings.embed_documents(texts)
+    # Generate dense vectors
+    dense_vectors = embeddings.embed_documents(texts)
+
+    # Generate sparse vectors
+    sparse_vectors = list(sparse_embeddings.passage_embed(texts))
 
     points = []
 
-    for chunk, vector in zip(chunks, vectors):
+    for chunk, dense_vector, sparse_vector in zip(
+        chunks, dense_vectors, sparse_vectors
+    ):
 
         points.append(
             PointStruct(
                 id=str(uuid4()),
-                vector=vector,
+                vector={
+                    "dense": dense_vector,
+                    "sparse": SparseVector(
+                        indices=sparse_vector.indices.tolist(),
+                        values=sparse_vector.values.tolist()
+                    )
+                },
                 payload={
                     "text": chunk["text"],
                     "item_id": str(item_id),
@@ -179,10 +246,10 @@ def generate_pdf_embeddings(chunks, item_id, user_id):
         )
 
     client.upsert(
-        collection_name=COLLECTION_NAME,
+        collection_name=HYBRID_COLLECTION_NAME,
         points=points
     )
 
-    print(f"Stored {len(points)} PDF embeddings successfully!")
+    print(f"Stored {len(points)} hybrid PDF embeddings successfully!")
 
     return len(points)

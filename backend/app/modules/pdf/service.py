@@ -1,19 +1,16 @@
 
 import tempfile
-import uuid
 from pathlib import Path
 from datetime import datetime, timezone
 
 from bson import ObjectId
-from qdrant_client.models import PointStruct
 
 from app.db.mongodb import items_collection
-from app.db.qdrant import client, COLLECTION_NAME
 from app.storage.r2 import download_pdf
 
 from app.modules.pdf.processor import extract_pdf_pages
 from app.modules.pdf.pdf_chunking import create_pdf_chunks
-from app.modules.rag.embedding import embeddings
+from app.modules.rag.embedding import generate_pdf_embeddings
 
 
 def process_pdf(item_id: str, user_id: str):
@@ -52,7 +49,7 @@ def process_pdf(item_id: str, user_id: str):
 
         print("Step 3: Downloaded PDF from R2")
 
-        # 4. Save temporarily and close file
+        # 4. Save temporarily
         with tempfile.NamedTemporaryFile(
             suffix=".pdf",
             delete=False
@@ -83,68 +80,35 @@ def process_pdf(item_id: str, user_id: str):
         if not chunks:
             raise ValueError("No chunks generated from PDF")
 
-        # 7. Generate embeddings
-        texts = [chunk["text"] for chunk in chunks]
-
-        vectors = embeddings.embed_documents(texts)
-
-        print("Step 7: Generated embeddings")
-
-        # 8. Prepare Qdrant points
-        points = []
-
-        for index, (chunk, vector) in enumerate(zip(chunks, vectors)):
-
-            point_id = str(
-                uuid.uuid5(
-                    uuid.NAMESPACE_DNS,
-                    f"{item_id}_{index}"
-                )
-            )
-
-            points.append(
-                PointStruct(
-                    id=point_id,
-                    vector=vector,
-                    payload={
-                        "text": chunk["text"],
-                        "item_id": str(item_id),
-                        "user_id": str(user_id),
-                        "title": item.get("title", ""),
-                        "content_type": "pdf",
-                        "page_number": chunk["page_number"],
-                        "chunk_index": chunk.get("chunk_index", index)
-                    }
-                )
-            )
-
-        print("Step 8: Prepared Qdrant points")
-
-        # 9. Store vectors in Qdrant
-        client.upsert(
-            collection_name=COLLECTION_NAME,
-            points=points
+        # 7. Generate dense + sparse embeddings and store in hybrid collection
+        stored_count = generate_pdf_embeddings(
+            chunks=chunks,
+            item_id=str(item_id),
+            user_id=str(user_id)
         )
 
-        print("Step 9: Stored vectors in Qdrant")
+        print(f"Step 7: Generated and stored {stored_count} PDF chunks")
 
-        # 10. Update MongoDB status
+        # 8. Update MongoDB status
+        now = datetime.now(timezone.utc)
+
         items_collection.update_one(
             {"_id": mongo_item_id},
             {"$set": {
                 "status": "done",
                 "error": None,
-                "processed_at": datetime.now(timezone.utc),
-                "updated_at": datetime.now(timezone.utc)
+                "processed_at": now,
+                "updated_at": now
             }}
         )
 
-        print("Step 10: Updated MongoDB status to done")
+        print("Step 8: Updated MongoDB status to done")
 
         return {
             "item_id": str(item_id),
             "pages_processed": len(pages),
             "chunks_created": len(chunks),
+            "chunks_stored": stored_count,
             "status": "done"
         }
 

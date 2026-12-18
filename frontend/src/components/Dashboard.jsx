@@ -201,9 +201,7 @@ function Dashboard() {
       event.target.value = "";
       return;
     }
-
-    // Only one content type can be submitted at a time.
-    setPdfFile(file);
+      setPdfFile(file);
     setUrl("");
   }
 

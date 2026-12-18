@@ -1,39 +1,72 @@
 
 from app.modules.rag.embedding import embeddings
-from app.db.qdrant import client, COLLECTION_NAME
-from qdrant_client.models import Filter, FieldCondition, MatchValue
+from app.modules.rag.sparse_embedding import sparse_embeddings
+
+from app.db.qdrant import client, HYBRID_COLLECTION_NAME
+
+from qdrant_client import models
 
 
 def search_chunks(question, user_id, limit=5):
 
-    # 1. Convert the question into a vector
-    question_vector = embeddings.embed_query(question)
+    
+    dense_vector = embeddings.embed_query(question)
 
-    # 2. Search Qdrant with user-level filtering
+    sparse_result = list(
+        sparse_embeddings.query_embed(question)
+    )[0]
+
+    sparse_vector = models.SparseVector(
+        indices=sparse_result.indices.tolist(),
+        values=sparse_result.values.tolist()
+    )
+
+
+    access_filter = models.Filter(
+        must=[
+            models.FieldCondition(
+                key="user_id",
+                match=models.MatchValue(value=str(user_id))
+            )
+        ]
+    )
+
+    candidate_limit = max(limit * 4, 20)
+
     response = client.query_points(
-        collection_name=COLLECTION_NAME,
-        query=question_vector,
-        query_filter=Filter(
-            must=[
-                FieldCondition(
-                    key="user_id",
-                    match=MatchValue(value=str(user_id))
-                )
-            ]
+        collection_name=HYBRID_COLLECTION_NAME,
+
+        prefetch=[
+            models.Prefetch(
+                query=dense_vector,
+                using="dense",
+                filter=access_filter,
+                limit=candidate_limit
+            ),
+
+            models.Prefetch(
+                query=sparse_vector,
+                using="sparse",
+                filter=access_filter,
+                limit=candidate_limit
+            )
+        ],
+
+        query=models.FusionQuery(
+            fusion=models.Fusion.RRF
         ),
+
+        query_filter=access_filter,
+
         limit=limit,
         with_payload=True
     )
 
-    results = response.points
-
     chunks = []
 
-    # 3. Extract text and metadata
-    for result in results:
+    for result in response.points:
 
         payload = result.payload or {}
-
         text = payload.get("text", "")
 
         if not text.strip():

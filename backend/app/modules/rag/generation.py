@@ -170,13 +170,10 @@ def build_citations(answer, source_map, user_id):
 
 def ask_brain(question, user_id, conversation_id="default"):
 
-    # 1. Get previous conversation history
     history = get_history(user_id, conversation_id)
 
-    # 2. Rewrite follow-up question
     search_query = rewrite_question(question, history)
 
-    # 3. Retrieve relevant chunks from Qdrant
     results = search_chunks(
         question=search_query,
         user_id=user_id
@@ -201,10 +198,8 @@ def ask_brain(question, user_id, conversation_id="default"):
             "citations": []
         }
 
-    # 4. Build context and source references
     context, source_map = build_context(results)
 
-    # 5. Generate answer using retrieved context
     messages = [
         SystemMessage(content=build_system_prompt(context)),
         *history,
@@ -215,14 +210,12 @@ def ask_brain(question, user_id, conversation_id="default"):
 
     answer = response.content
 
-    # 6. Resolve citations using trusted MongoDB metadata
     citations = build_citations(
         answer=answer,
         source_map=source_map,
         user_id=user_id
     )
 
-    # 7. Save conversation
     save_turn(
         user_id,
         conversation_id,
