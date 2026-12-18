@@ -6,7 +6,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-
+__pycache__/
+*.py[cod]
 node_modules
 dist
 dist-ssr
@@ -23,3 +24,7 @@ dist-ssr
 *.sln
 *.sw?
 *.env
+# Python cache
+__pycache__/
+*.py[cod]
+RAG_FLOW.md
