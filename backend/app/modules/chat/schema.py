@@ -18,3 +18,5 @@ class ChatResponse(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=5000)
+    conversation_id: str = Field(default="default", min_length=1, max_length=200)
+    organization_id: str | None = None

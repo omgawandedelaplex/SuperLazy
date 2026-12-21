@@ -9,11 +9,12 @@ from app.modules.rag.prompt import build_system_prompt
 from app.modules.rag.history import get_history, save_turn
 from app.modules.rag.retrieval import search_chunks
 from app.db.mongodb import items_collection
+from app.core.permissions import require_organization_member
 
 
 llm = ChatGroq(
     model="openai/gpt-oss-120b",
-    temperature=0.1
+    temperature=0.1,
 )
 
 
@@ -90,21 +91,24 @@ def build_context(results):
         else:
             source_location = "Source location unavailable"
 
-        context_parts.append(
-            f"""
+        context_parts.append(f"""
 [{source_id}]
 Content type: {content_type}
 {source_location}
 
 Content:
 {result["text"]}
-"""
-        )
+""")
 
     return "\n\n".join(context_parts), source_map
 
 
-def build_citations(answer, source_map, user_id):
+def build_citations(
+    answer,
+    source_map,
+    user_id,
+    organization_id=None,
+):
 
     # Preserve citation order and remove duplicates
     used_source_ids = list(
@@ -122,6 +126,16 @@ def build_citations(answer, source_map, user_id):
     except Exception:
         return citations
 
+    # Validate organization membership before resolving shared-source metadata.
+    if organization_id is not None:
+        require_organization_member(
+            user_id=mongo_user_id,
+            organization_id=str(organization_id),
+        )
+        mongo_organization_id = ObjectId(str(organization_id))
+    else:
+        mongo_organization_id = None
+
     for source_number in used_source_ids:
 
         source_id = f"S{source_number}"
@@ -131,21 +145,36 @@ def build_citations(answer, source_map, user_id):
         if not source:
             continue
 
+        source_organization_id = source.get("organization_id")
+        if organization_id is not None:
+            if str(source_organization_id) != str(mongo_organization_id):
+                continue
+        elif source_organization_id is not None:
+            continue
+
         try:
             item_id = ObjectId(str(source["item_id"]))
         except Exception:
             continue
 
-        # Verify that the source belongs to the current user
-        item = items_collection.find_one(
-            {
+        if mongo_organization_id is not None:
+            item_query = {
                 "_id": item_id,
-                "user_id": mongo_user_id
-            },
+                "organization_id": mongo_organization_id,
+            }
+        else:
+            item_query = {
+                "_id": item_id,
+                "user_id": mongo_user_id,
+                "organization_id": None,
+            }
+
+        item = items_collection.find_one(
+            item_query,
             {
                 "title": 1,
-                "type": 1
-            }
+                "type": 1,
+            },
         )
 
         if not item:
@@ -158,7 +187,7 @@ def build_citations(answer, source_map, user_id):
                 "title": item.get("title", "Untitled"),
                 "content_type": source.get(
                     "content_type",
-                    item.get("type")
+                    item.get("type"),
                 ),
                 "page_number": source.get("page_number"),
                 "timestamp": source.get("start_time"),
@@ -168,17 +197,28 @@ def build_citations(answer, source_map, user_id):
     return citations
 
 
-def ask_brain(question, user_id, conversation_id="default"):
+def ask_brain(
+    question,
+    user_id,
+    conversation_id="default",
+    organization_id=None,
+):
 
-    history = get_history(user_id, conversation_id)
+    history = get_history(
+        user_id,
+        conversation_id,
+        organization_id,
+    )
 
     search_query = rewrite_question(question, history)
 
     results = search_chunks(
         question=search_query,
-        user_id=user_id
+        user_id=user_id,
+        organization_id=organization_id,
     )
 
+    # 4. Handle empty retrieval results
     if not results:
 
         answer = (
@@ -190,18 +230,21 @@ def ask_brain(question, user_id, conversation_id="default"):
             user_id,
             conversation_id,
             question,
-            answer
+            answer,
+            organization_id,
         )
 
         return {
             "answer": answer,
-            "citations": []
+            "citations": [],
         }
 
     context, source_map = build_context(results)
 
     messages = [
-        SystemMessage(content=build_system_prompt(context)),
+        SystemMessage(
+            content=build_system_prompt(context)
+        ),
         *history,
         HumanMessage(content=question),
     ]
@@ -213,17 +256,19 @@ def ask_brain(question, user_id, conversation_id="default"):
     citations = build_citations(
         answer=answer,
         source_map=source_map,
-        user_id=user_id
+        user_id=user_id,
+        organization_id=organization_id,
     )
 
     save_turn(
         user_id,
         conversation_id,
         question,
-        answer
+        answer,
+        organization_id,
     )
 
     return {
         "answer": answer,
-        "citations": citations
+        "citations": citations,
     }

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
+from fastapi import BackgroundTasks
 from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError
 
@@ -62,7 +63,17 @@ def test_get_items_filters_and_paginates(monkeypatch):
             return iter([])
 
     cursor = Cursor()
-    monkeypatch.setattr(item.items_collection, "find", lambda query, projection: cursor)
+    queries = []
+    monkeypatch.setattr(
+        item.items_collection,
+        "count_documents",
+        lambda query: queries.append(query) or 1,
+    )
+    monkeypatch.setattr(
+        item.items_collection,
+        "find",
+        lambda query, projection: queries.append(query) or cursor,
+    )
 
     result = asyncio.run(
         item.get_items(
@@ -76,7 +87,82 @@ def test_get_items_filters_and_paginates(monkeypatch):
         )
     )
 
-    assert result == []
+    assert result == {
+        "items": [],
+        "page": 2,
+        "limit": 5,
+        "total": 1,
+        "total_pages": 1,
+    }
+    assert queries[0] == {
+        "user_id": "user-id",
+        "organization_id": None,
+        "type": "youtube",
+        "status": "done",
+        "tags": "python",
+        "$text": {"$search": "fastapi"},
+    }
+    assert queries[1] == queries[0]
+
+
+def test_get_organization_items_checks_membership_and_does_not_filter_uploader(
+    monkeypatch,
+):
+    class Cursor:
+        def sort(self, *args):
+            return self
+
+        def skip(self, *args):
+            return self
+
+        def limit(self, *args):
+            return self
+
+        def __iter__(self):
+            return iter([])
+
+    organization_id = "507f1f77bcf86cd799439011"
+    user_id = "507f191e810c19729de860ea"
+    queries = []
+    membership_checks = []
+    monkeypatch.setattr(
+        item,
+        "require_organization_member",
+        lambda **kwargs: membership_checks.append(kwargs),
+    )
+    monkeypatch.setattr(
+        item.items_collection,
+        "count_documents",
+        lambda query: queries.append(query) or 0,
+    )
+    monkeypatch.setattr(
+        item.items_collection,
+        "find",
+        lambda query, projection: queries.append(query) or Cursor(),
+    )
+
+    result = asyncio.run(
+        item.get_items(
+            organization_id=organization_id,
+            item_type=None,
+            status=None,
+            tag=None,
+            q=None,
+            page=1,
+            limit=20,
+            current_user={"_id": user_id},
+        )
+    )
+
+    assert result["total"] == 0
+    assert membership_checks == [
+        {
+            "user_id": user_id,
+            "organization_id": organization_id,
+        }
+    ]
+    assert queries[0] == {"organization_id": item.ObjectId(organization_id)}
+    assert queries[1] == queries[0]
 
 
 def test_get_item_includes_transcript_without_raw_text(monkeypatch):
@@ -114,7 +200,9 @@ def test_create_item_success(monkeypatch):
     monkeypatch.setattr(item.notes_collection, "insert_one", lambda data: inserted_notes.append(data))
 
     body = ItemCreate(url="https://example.com/post", note="  remember this  ")
-    result = asyncio.run(item.create_item(body, {"_id": "user-id"}))
+    result = asyncio.run(
+        item.create_item(body, BackgroundTasks(), {"_id": "user-id"})
+    )
 
     assert result["_id"] == "item-id"
     assert result["source_id"] == hashlib.sha256(b"example.com/post").hexdigest()
@@ -138,6 +226,7 @@ def test_create_item_rejects_duplicate(monkeypatch):
         asyncio.run(
             item.create_item(
                 ItemCreate(url="https://youtu.be/duplicate"),
+                BackgroundTasks(),
                 {"_id": "user-id"},
             )
         )

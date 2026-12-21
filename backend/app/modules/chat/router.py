@@ -17,7 +17,9 @@ def chat(
 
         result = ask_brain(
             question=request.message,
-            user_id=user_id
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+            organization_id=request.organization_id,
         )
 
         return ChatResponse(**result)

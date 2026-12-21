@@ -1,4 +1,4 @@
-from datetime import datetime, timezone,timedelta
+from datetime import datetime, timezone, timedelta
 from app.modules.rag.ingestion import process_video_embedding
 from app.db.mongodb import items_collection
 from app.modules.youtube.analyzer import analyze
@@ -31,11 +31,12 @@ def fail(item_id, message):
                 "error": message,
                 "updated_at": current_time,
                 "processed_at": current_time,
-                "delete_at": current_time + timedelta(hours=24)
+                "delete_at": current_time + timedelta(hours=24),
             },
             "$inc": {"retry_count": 1},
         },
     )
+
 
 def process_item(item_id):
     try:
@@ -76,7 +77,10 @@ def process_item(item_id):
         process_video_embedding(
             transcript=segments,
             item_id=str(item["_id"]),
-            user_id=str(item["user_id"])
+            user_id=str(item["user_id"]),
+            organization_id=(
+                str(item["organization_id"]) if item.get("organization_id") else None
+            ),
         )
 
     except Exception as e:

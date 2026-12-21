@@ -4,6 +4,7 @@ from app.modules.users import router as user
 from app.modules.items import router as item
 from app.modules.chat import router as chat
 from fastapi.middleware.cors import CORSMiddleware
+from app.modules.organizations.router import router as organization_router
 
 
 
@@ -24,6 +25,8 @@ app.include_router(user.router)
 app.include_router(item.router)
 app.include_router(chat.router)
 
+
+app.include_router(organization_router)
 
 @app.get("/health")
 def health():

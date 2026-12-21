@@ -1,4 +1,5 @@
-from pymongo import MongoClient
+
+from pymongo import MongoClient, ASCENDING
 from app.core.config import settings
 
 client = MongoClient(
@@ -7,15 +8,24 @@ client = MongoClient(
 )
 
 db = client[settings.MONGO_DB]
+
 users_collection = db["users"]
 items_collection = db["items"]
 notes_collection = db["notes"]
 
-items_collection.create_index(
+# New collections
+organizations_collection = db["organizations"]
+organization_members_collection = db["organization_members"]
+
+
+organization_members_collection.create_index(
     [
-        ("user_id", 1),
-        ("type", 1),
-        ("source_id", 1)
+        ("user_id", ASCENDING),
+        ("organization_id", ASCENDING)
     ],
     unique=True
+)
+
+organization_members_collection.create_index(
+    [("organization_id", ASCENDING)]
 )

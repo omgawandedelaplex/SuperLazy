@@ -15,7 +15,14 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login></Login>}></Route>
           <Route path="/signup" element={<Signup/>}></Route>
-          <Route path="/chat" element={<ChatPage/>} />
+          <Route
+            path="/chat"
+            element={
+              <ProtectedRoutes>
+                <ChatPage />
+              </ProtectedRoutes>
+            }
+          />
           <Route
             path="/dashboard"
             element={

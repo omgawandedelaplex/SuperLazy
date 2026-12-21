@@ -138,8 +138,8 @@ function Composer({ input, setInput, onSend, loading, inputRef }) {
 }
 
 // Pass userId so different accounts on one browser keep separate chats.
-function ChatWindow({ userId }) {
-  const storageKey = `${STORAGE_PREFIX}:${userId ?? "guest"}`;
+function ChatWindow({ userId, organizationId = null }) {
+  const storageKey = `${STORAGE_PREFIX}:${userId ?? "guest"}:${organizationId ?? "personal"}`;
   const [saved] = useState(() => loadChat(storageKey));
 
   const [messages, setMessages] = useState(saved?.messages ?? []);
@@ -195,6 +195,7 @@ function ChatWindow({ userId }) {
       const response = await api.post("/chat", {
         message,
         conversation_id: conversationId,
+        organization_id: organizationId,
       });
 
       setMessages((prev) => [

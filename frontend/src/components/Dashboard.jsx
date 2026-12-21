@@ -49,6 +49,10 @@ function Dashboard() {
   // Saved items
   const [items, setItems] = useState([]);
 
+  // Workspace
+  const [organizations, setOrganizations] = useState([]);
+  const [organizationId, setOrganizationId] = useState("");
+
   // Save form
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
@@ -70,7 +74,33 @@ function Dashboard() {
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
 
-  // Fetch items whenever page or filter changes.
+  // Fetch available organizations.
+  useEffect(() => {
+    let active = true;
+
+    async function loadOrganizations() {
+      try {
+        const response = await api.get("/organizations/");
+
+        if (active) {
+          setOrganizations(response.data.organizations || []);
+        }
+      } catch (requestError) {
+        console.error(
+          "Could not load organizations:",
+          requestError
+        );
+      }
+    }
+
+    loadOrganizations();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Fetch items whenever page, filter, or workspace changes.
   useEffect(() => {
     let active = true;
 
@@ -85,6 +115,10 @@ function Dashboard() {
 
         if (activeFilter !== "all") {
           params.type = activeFilter;
+        }
+
+        if (organizationId) {
+          params.organization_id = organizationId;
         }
 
         const response = await api.get("/items", {
@@ -115,7 +149,7 @@ function Dashboard() {
     return () => {
       active = false;
     };
-  }, [page, activeFilter]);
+  }, [page, activeFilter, organizationId]);
 
   // Check if any item is still processing.
   const processingCount = items.filter(
@@ -139,6 +173,10 @@ function Dashboard() {
           params.type = activeFilter;
         }
 
+        if (organizationId) {
+          params.organization_id = organizationId;
+        }
+
         const response = await api.get("/items", {
           params,
         });
@@ -152,7 +190,7 @@ function Dashboard() {
     }, 4000);
 
     return () => clearInterval(timer);
-  }, [hasProcessing, page, activeFilter]);
+  }, [hasProcessing, page, activeFilter, organizationId]);
 
   // Keep pagination valid.
   useEffect(() => {
@@ -201,7 +239,8 @@ function Dashboard() {
       event.target.value = "";
       return;
     }
-      setPdfFile(file);
+
+    setPdfFile(file);
     setUrl("");
   }
 
@@ -240,16 +279,23 @@ function Dashboard() {
           formData.append("note", note.trim());
         }
 
+        if (organizationId) {
+          formData.append("organization_id", organizationId);
+        }
+
         response = await api.post(
           "/items/upload",
           formData
         );
       } else {
-        // Existing YouTube/article save API.
+        // YouTube/article save API.
         response = await api.post("/items", {
           url: url.trim(),
           ...(note.trim()
             ? { note: note.trim() }
+            : {}),
+          ...(organizationId
+            ? { organization_id: organizationId }
             : {}),
         });
       }
@@ -305,10 +351,21 @@ function Dashboard() {
     }
   }
 
+  // Change content filter.
   function handleFilterChange(filter) {
     setActiveFilter(filter);
     setPage(1);
     setQuery("");
+  }
+
+  // Change workspace.
+  function handleWorkspaceChange(event) {
+    setOrganizationId(event.target.value);
+    setPage(1);
+    setActiveFilter("all");
+    setQuery("");
+    setSort("newest");
+    setError("");
   }
 
   function handlePreviousPage() {
@@ -329,6 +386,10 @@ function Dashboard() {
       ? "Edit note"
       : "Add note";
 
+  const selectedOrganization = organizations.find(
+    (organization) => organization.id === organizationId
+  );
+
   return (
     <div className="min-h-screen bg-[#f6f5f1] text-stone-900">
       <main className="mx-auto max-w-6xl px-5 pb-10 pt-6">
@@ -344,6 +405,41 @@ function Dashboard() {
             summarized and tagged for you.
           </p>
         </header>
+
+        {/* Workspace Selector */}
+        <div className="mt-5 max-w-sm">
+          <label
+            htmlFor="workspace"
+            className="mb-1.5 block text-sm font-medium text-stone-700"
+          >
+            Workspace
+          </label>
+
+          <select
+            id="workspace"
+            value={organizationId}
+            onChange={handleWorkspaceChange}
+            disabled={saving}
+            className={`min-h-11 w-full ${FIELD}`}
+          >
+            <option value="">Personal</option>
+
+            {organizations.map((organization) => (
+              <option
+                key={organization.id}
+                value={organization.id}
+              >
+                {organization.name} ({organization.role})
+              </option>
+            ))}
+          </select>
+
+          <p className="mt-1.5 text-xs text-stone-500">
+            {selectedOrganization
+              ? `Saving to ${selectedOrganization.name}`
+              : "Saving to your personal workspace"}
+          </p>
+        </div>
 
         {/* Unified Save Area */}
         <form

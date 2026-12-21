@@ -20,13 +20,16 @@ class ItemStatus(str, Enum):
     failed = "failed"
 
 
+
 class ItemCreate(BaseModel):
     url: HttpUrl
-    note: str | None = Field(default=None, max_length=20000)  # optional now
+    note: str | None = Field(default=None, max_length=20000)
+    organization_id: str | None = None
 
 
 class ItemListOut(BaseModel):
     id: PyObjectId = Field(alias="_id")
+    organization_id: PyObjectId | None = None
     type: ItemType
     url: str | None = None
     title: str
