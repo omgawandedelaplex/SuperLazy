@@ -1,33 +1,38 @@
-from bson import ObjectId
+from pathlib import Path
 
-from app.db.mongodb import items_collection
-from app.storage.r2 import download_pdf
 from app.modules.pdf.processor import extract_pdf_pages
+from app.modules.pdf.pdf_chunking import create_pdf_chunks
 
 
-# Replace with the item ID returned by your PDF upload endpoint
-item_id = "6b2276d9eb8927eb7c524c87"
+def test_extract_pdf_pages_from_sample():
+    sample_pdf = Path(__file__).with_name("sample.pdf")
 
-item = items_collection.find_one({
-    "_id": ObjectId(item_id),
-    "type": "pdf"
-})
+    pages = extract_pdf_pages(sample_pdf)
 
-if not item:
-    raise Exception("PDF item not found in MongoDB")
+    assert pages
+    assert all(page["text"].strip() for page in pages)
+    assert [page["page_number"] for page in pages] == sorted(
+        page["page_number"] for page in pages
+    )
 
-print("Found PDF:", item["title"])
 
-# Download PDF from R2
-pdf_file = download_pdf(item["storage_key"])
+def test_create_pdf_chunks_keeps_page_metadata():
+    pages = [
+        {"text": "Text from the first page.", "page_number": 1},
+        {"text": "Text from the second page.", "page_number": 2},
+    ]
 
-print("PDF downloaded from R2 successfully")
+    chunks = create_pdf_chunks(pages)
 
-# Extract pages
-pages = extract_pdf_pages(pdf_file)
-
-print(f"Total extracted pages: {len(pages)}")
-
-for page in pages:
-    print(f"\nPage: {page['page_number']}")
-    print(page["text"][:200])
+    assert chunks == [
+        {
+            "text": "Text from the first page.",
+            "page_number": 1,
+            "chunk_index": 0,
+        },
+        {
+            "text": "Text from the second page.",
+            "page_number": 2,
+            "chunk_index": 0,
+        },
+    ]

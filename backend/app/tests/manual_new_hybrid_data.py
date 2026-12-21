@@ -1,4 +1,6 @@
 
+"""Manual live-Qdrant diagnostic; intentionally excluded from pytest discovery."""
+
 from app.modules.rag.retrieval import search_chunks
 
 USER_ID = "6afaf35812dd83ddcc2e247f"

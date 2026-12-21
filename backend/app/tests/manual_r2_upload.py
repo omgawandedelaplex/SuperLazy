@@ -1,3 +1,5 @@
+"""Manual live-R2 diagnostic; intentionally excluded from pytest discovery."""
+
 from io import BytesIO
 from app.storage.r2 import upload_pdf, r2_client, BUCKET_NAME
 

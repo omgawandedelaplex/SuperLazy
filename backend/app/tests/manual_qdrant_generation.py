@@ -1,3 +1,5 @@
+"""Manual live-Qdrant generation diagnostic; not an automated unit test."""
+
 from app.modules.rag.generation import ask_brain
 
 answer = ask_brain(

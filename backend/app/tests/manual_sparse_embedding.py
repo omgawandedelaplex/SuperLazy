@@ -1,3 +1,5 @@
+"""Manual sparse-model diagnostic; intentionally excluded from pytest discovery."""
+
 from fastembed import SparseTextEmbedding
 
 sparse_model = SparseTextEmbedding(

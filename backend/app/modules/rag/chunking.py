@@ -46,6 +46,7 @@ def create_chunks(transcript):
     for segment in transcript:
 
         text = segment["text"]
+        start_time = segment.get("start")
 
         start = current_position
         end = start + len(text)
@@ -53,8 +54,12 @@ def create_chunks(transcript):
         segment_positions.append({
             "start": start,
             "end": end,
-            "start_time": segment["start"],
-            "end_time": segment["start"] + segment.get("duration", 0)
+            "start_time": start_time,
+            "end_time": (
+                start_time + segment.get("duration", 0)
+                if start_time is not None
+                else None
+            ),
         })
 
         current_position = end + 1  # Space between segments

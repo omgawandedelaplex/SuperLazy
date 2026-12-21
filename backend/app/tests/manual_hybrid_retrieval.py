@@ -1,4 +1,6 @@
 
+"""Manual live-Qdrant diagnostic; intentionally excluded from pytest discovery."""
+
 from app.modules.rag.embedding import embeddings
 from app.modules.rag.sparse_embedding import sparse_embeddings
 
