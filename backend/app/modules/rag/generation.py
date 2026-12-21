@@ -109,22 +109,30 @@ def build_citations(
     user_id,
     organization_id=None,
 ):
-
-    # Preserve citation order and remove duplicates
+    # Preserve citation order and remove duplicates.
     used_source_ids = list(
-        dict.fromkeys(re.findall(r"\[S(\d+)\]", answer))
+        dict.fromkeys(
+            f"S{match.group(1) or match.group(2)}"
+            for match in re.finditer(
+                r"\[S(\d+)\]|【S(\d+)(?:†L\d+(?:-L?\d+)?)?】",
+                answer,
+            )
+        )
     )
-
+    print(
+        "[citations] "
+        f"extracted_source_ids={used_source_ids} "
+        f"source_map_keys={list(source_map.keys())}"
+    )
     citations = []
 
-    try:
-        mongo_user_id = (
-            user_id
-            if isinstance(user_id, ObjectId)
-            else ObjectId(str(user_id))
-        )
-    except Exception:
+    if not ObjectId.is_valid(str(user_id)):
+        print(f"[citations] invalid user_id={user_id}; final_count=0")
         return citations
+
+    mongo_user_id = (
+        user_id if isinstance(user_id, ObjectId) else ObjectId(str(user_id))
+    )
 
     # Validate organization membership before resolving shared-source metadata.
     if organization_id is not None:
@@ -138,24 +146,32 @@ def build_citations(
 
     for source_number in used_source_ids:
 
-        source_id = f"S{source_number}"
+        source_id = source_number
 
         source = source_map.get(source_id)
+        print(f"[citations] source_id={source_id} exists={source is not None}")
 
-        if not source:
+        if source is None:
             continue
 
         source_organization_id = source.get("organization_id")
+        source_item_id = source.get("item_id")
+        print(
+            "[citations] "
+            f"source_id={source_id} item_id={source_item_id} "
+            f"organization_id={source_organization_id}"
+        )
+
         if organization_id is not None:
             if str(source_organization_id) != str(mongo_organization_id):
                 continue
         elif source_organization_id is not None:
             continue
 
-        try:
-            item_id = ObjectId(str(source["item_id"]))
-        except Exception:
+        if not ObjectId.is_valid(str(source_item_id)):
+            print(f"[citations] source_id={source_id} has invalid item_id")
             continue
+        item_id = ObjectId(str(source_item_id))
 
         if mongo_organization_id is not None:
             item_query = {
@@ -176,6 +192,10 @@ def build_citations(
                 "type": 1,
             },
         )
+        print(
+            "[citations] "
+            f"source_id={source_id} mongo_item_found={item is not None}"
+        )
 
         if not item:
             continue
@@ -194,6 +214,7 @@ def build_citations(
             }
         )
 
+    print(f"[citations] final_count={len(citations)}")
     return citations
 
 
