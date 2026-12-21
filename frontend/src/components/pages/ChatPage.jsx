@@ -53,6 +53,7 @@ function ChatPage() {
         </select>
       </div>
       <ChatWindow
+        key={`${user?._id || user?.id || "guest"}:${organizationId || "personal"}`}
         userId={user?._id || user?.id}
         organizationId={organizationId || null}
       />

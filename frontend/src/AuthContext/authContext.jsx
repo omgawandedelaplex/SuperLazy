@@ -12,7 +12,7 @@ export function AuthProvider({ children }) {
       try {
         const res = await api.get("/me");
         setUser(res.data);
-      } catch (err) {
+      } catch {
         setUser(null);
       } finally {
         setLoading(false);
