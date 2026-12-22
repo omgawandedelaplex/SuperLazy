@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import "remixicon/fonts/remixicon.css";
 import Button from "../common/Button";
@@ -42,17 +41,16 @@ function Navbar() {
   const [addingMember, setAddingMember] = useState(false);
   const [memberError, setMemberError] = useState("");
   const [memberSuccess, setMemberSuccess] = useState("");
-
+  const [removingMemberId, setRemovingMemberId] = useState(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const activeWorkspace = workspaces.find(
-    (workspace) => workspace.id === activeWorkspaceId
+    (workspace) => workspace.id === activeWorkspaceId,
   );
 
   const canManageMembers =
-    activeWorkspace &&
-    ["owner", "admin"].includes(activeWorkspace.role);
+    activeWorkspace && ["owner", "admin"].includes(activeWorkspace.role);
 
   const handleLogout = async () => {
     try {
@@ -101,7 +99,7 @@ function Navbar() {
       setCreateError(
         (typeof detail === "string" ? detail : detail?.message) ||
           requestError.message ||
-          "Could not create workspace. Please try again."
+          "Could not create workspace. Please try again.",
       );
     } finally {
       setCreating(false);
@@ -121,7 +119,7 @@ function Navbar() {
 
       try {
         const response = await api.get(
-          `/organizations/${activeWorkspaceId}/members`
+          `/organizations/${activeWorkspaceId}/members`,
         );
 
         if (active) {
@@ -133,7 +131,7 @@ function Navbar() {
 
           setMemberError(
             (typeof detail === "string" ? detail : detail?.message) ||
-              "Could not load workspace members."
+              "Could not load workspace members.",
           );
         }
       } finally {
@@ -189,17 +187,14 @@ function Navbar() {
     setMemberSuccess("");
 
     try {
-      await api.post(
-        `/organizations/${activeWorkspaceId}/members`,
-        { email }
-      );
+      await api.post(`/organizations/${activeWorkspaceId}/members`, { email });
 
       setMemberEmail("");
       setMemberSuccess("Member added successfully.");
 
       // Refresh the members list.
       const response = await api.get(
-        `/organizations/${activeWorkspaceId}/members`
+        `/organizations/${activeWorkspaceId}/members`,
       );
 
       setMembers(response.data.members || []);
@@ -208,10 +203,65 @@ function Navbar() {
 
       setMemberError(
         (typeof detail === "string" ? detail : detail?.message) ||
-          "Could not add member. Please try again."
+          "Could not add member. Please try again.",
       );
     } finally {
       setAddingMember(false);
+    }
+  }
+
+  async function handleRemoveMember(member) {
+    const userId = member.user_id || member.id;
+
+    if (!userId || !activeWorkspaceId) {
+      setMemberError("Unable to identify this member.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to remove ${member.full_name || member.email} from this workspace?`,
+    );
+
+    if (!confirmed) return;
+
+    setRemovingMemberId(userId);
+    setMemberError("");
+    setMemberSuccess("");
+
+    try {
+      await api.delete(`/organizations/${activeWorkspaceId}/members/${userId}`);
+
+      // Immediately update the displayed list.
+      setMembers((currentMembers) =>
+        currentMembers.filter(
+          (currentMember) =>
+            (currentMember.user_id || currentMember.id) !== userId,
+        ),
+      );
+
+      setMemberSuccess("Member removed successfully.");
+
+      // Refresh members from the backend.
+      try {
+        const response = await api.get(
+          `/organizations/${activeWorkspaceId}/members`,
+        );
+
+        setMembers(response.data.members || []);
+      } catch {
+        setMemberError(
+          "Member removed, but the member list could not be refreshed.",
+        );
+      }
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+
+      setMemberError(
+        (typeof detail === "string" ? detail : detail?.message) ||
+          "Could not remove member. Please try again.",
+      );
+    } finally {
+      setRemovingMemberId(null);
     }
   }
 
@@ -219,7 +269,6 @@ function Navbar() {
     <>
       <header className="sticky top-0 z-50 border-b border-stone-200 bg-white/80 backdrop-blur">
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-
           {/* Logo */}
           <Link
             to="/dashboard"
@@ -261,14 +310,11 @@ function Navbar() {
 
               {/* Workspace selector and user actions */}
               <div className="flex items-center gap-3">
-
                 {/* Workspace selector */}
                 <select
                   aria-label="Select workspace"
                   value={activeWorkspaceId}
-                  onChange={(event) =>
-                    setActiveWorkspaceId(event.target.value)
-                  }
+                  onChange={(event) => setActiveWorkspaceId(event.target.value)}
                   disabled={workspaceLoading}
                   className={`min-h-9 max-w-44 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-700 focus:border-[#0f6b5e] focus:outline-none focus:ring-2 focus:ring-[#0f6b5e]/20 ${FOCUS_RING}`}
                 >
@@ -342,7 +388,7 @@ function Navbar() {
       {/* Create workspace modal */}
       {showCreateModal && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/40 px-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               closeCreateModal();
@@ -431,7 +477,7 @@ function Navbar() {
       {/* Manage workspace members modal */}
       {showMembersModal && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/40 px-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               closeMembersModal();
@@ -461,7 +507,7 @@ function Navbar() {
               <button
                 type="button"
                 onClick={closeMembersModal}
-                disabled={addingMember}
+                disabled={addingMember || removingMemberId !== null}
                 aria-label="Close modal"
                 className="rounded-lg p-2 text-stone-500 hover:bg-stone-100"
               >
@@ -543,9 +589,24 @@ function Navbar() {
                         )}
                       </div>
 
-                      <span className="shrink-0 rounded-full bg-stone-200 px-2.5 py-1 text-xs font-medium capitalize text-stone-700">
-                        {member.role || "Member"}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="rounded-full bg-stone-200 px-2.5 py-1 text-xs font-medium capitalize text-stone-700">
+                          {member.role || "Member"}
+                        </span>
+
+                        {member.role !== "owner" && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(member)}
+                            disabled={addingMember || removingMemberId !== null}
+                            className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {removingMemberId === member.user_id
+                              ? "Removing..."
+                              : "Remove"}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -556,7 +617,7 @@ function Navbar() {
               <button
                 type="button"
                 onClick={closeMembersModal}
-                disabled={addingMember}
+                disabled={addingMember || removingMemberId !== null}
                 className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
               >
                 Close

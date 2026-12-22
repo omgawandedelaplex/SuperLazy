@@ -45,14 +45,21 @@ def add_organization_member(
 
 @router.get("/{organization_id}/members")
 def list_organization_members(
-    organization_id: str,
-    current_user: dict = Depends(get_current_user)
+    organization_id: str, current_user: dict = Depends(get_current_user)
 ):
     members = service.get_organization_members(
-        organization_id=organization_id,
-        current_user=current_user
+        organization_id=organization_id, current_user=current_user
     )
 
-    return {
-        "members": members
-    }
+    return {"members": members}
+
+
+@router.delete("/{organization_id}/members/{user_id}")
+def remove_organization_member(
+    organization_id: str, user_id: str, current_user: dict = Depends(get_current_user)
+):
+    result = service.remove_member(
+        organization_id=organization_id, user_id=user_id, current_user=current_user
+    )
+
+    return result
