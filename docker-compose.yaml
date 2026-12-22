@@ -11,6 +11,7 @@ services:
       - "8000"
     depends_on:
       - qdrant
+      - rabbitmq
     restart: unless-stopped
 
   frontend:
@@ -33,5 +34,19 @@ services:
     ports:
       - "127.0.0.1:6333:6333"
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: secondbrain-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: secondbrain
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in root .env}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
 volumes:
   qdrant_data:
+  rabbitmq_data:
