@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from qdrant_client import models
 
 from app.core.permissions import require_organization_member
-from app.db.qdrant import HYBRID_COLLECTION_NAME, client
+from app.infrastructure.database.qdrant import HYBRID_COLLECTION_NAME, client
 from app.modules.rag.embedding import embeddings, sparse_embeddings
 
 

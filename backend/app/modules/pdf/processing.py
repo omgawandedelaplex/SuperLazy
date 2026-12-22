@@ -4,11 +4,11 @@ from pathlib import Path
 
 from bson import ObjectId
 
-from app.db.mongodb import items_collection
-from app.modules.pdf.pdf_chunking import create_pdf_chunks
-from app.modules.pdf.processor import extract_pdf_pages
+from app.infrastructure.database.mongodb import items_collection
+from app.modules.pdf.chunking import create_pdf_chunks
+from app.modules.pdf.extraction import extract_pdf_pages
 from app.modules.rag.embedding import generate_pdf_embeddings
-from app.storage.r2 import download_pdf
+from app.infrastructure.storage.r2 import download_pdf
 
 
 def process_pdf(

@@ -1,5 +1,5 @@
 from fastapi import FastAPI,Depends, HTTPException ,Response,APIRouter
-from app.db.mongodb import users_collection
+from app.infrastructure.database.mongodb import users_collection
 from app.modules.users.schema import CreateUser, UserOut, UserLogin
 from app.core.security import hash_password, verify_password , create_access_token
 from app.core.config import settings

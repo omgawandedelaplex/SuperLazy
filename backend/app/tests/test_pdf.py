@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from app.modules.pdf.processor import extract_pdf_pages
-from app.modules.pdf.pdf_chunking import create_pdf_chunks
+from app.modules.pdf.extraction import extract_pdf_pages
+from app.modules.pdf.chunking import create_pdf_chunks
 
 
 def test_extract_pdf_pages_from_sample():

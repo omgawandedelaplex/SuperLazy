@@ -1,5 +1,5 @@
 from bson import ObjectId
-from app.db.mongodb import (
+from app.infrastructure.database.mongodb import (
     organizations_collection,
     organization_members_collection,
     users_collection,

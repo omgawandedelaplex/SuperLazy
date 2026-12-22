@@ -10,7 +10,7 @@ from qdrant_client.models import (
     SparseVector,
 )
 
-from app.db.qdrant import HYBRID_COLLECTION_NAME, client
+from app.infrastructure.database.qdrant import HYBRID_COLLECTION_NAME, client
 
 embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
 sparse_embeddings = SparseTextEmbedding(model_name="Qdrant/bm25")
