@@ -7,10 +7,52 @@ services:
     container_name: superlazy-backend
     env_file:
       - ./backend/.env
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?Set RABBITMQ_URL in root .env}
+      QDRANT_URL: http://qdrant:6333
     expose:
       - "8000"
     depends_on:
-      - qdrant
+      qdrant:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  youtube-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: secondbrain-youtube-worker
+    env_file:
+      - ./backend/.env
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?Set RABBITMQ_URL in root .env}
+      QDRANT_URL: http://qdrant:6333
+    command: python -m app.workers.youtube_worker
+    depends_on:
+      qdrant:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  pdf-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: secondbrain-pdf-worker
+    env_file:
+      - ./backend/.env
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?Set RABBITMQ_URL in root .env}
+      QDRANT_URL: http://qdrant:6333
+    command: python -m app.workers.pdf_worker
+    depends_on:
+      qdrant:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -33,5 +75,25 @@ services:
     ports:
       - "127.0.0.1:6333:6333"
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: secondbrain-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: secondbrain
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in root .env}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
 volumes:
   qdrant_data:
+  rabbitmq_data:

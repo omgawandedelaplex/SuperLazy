@@ -4,7 +4,7 @@
 from app.modules.rag.embedding import embeddings
 from app.modules.rag.sparse_embedding import sparse_embeddings
 
-from app.db.qdrant import client, HYBRID_COLLECTION_NAME
+from app.infrastructure.database.qdrant import client, HYBRID_COLLECTION_NAME
 
 from qdrant_client import models
 

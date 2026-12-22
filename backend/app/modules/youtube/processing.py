@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, timedelta
 from app.modules.rag.ingestion import process_video_embedding
-from app.db.mongodb import items_collection
-from app.modules.youtube.analyzer import analyze
+from app.infrastructure.database.mongodb import items_collection
+from app.modules.youtube.analyzer import analyze_youtube_transcript
 from app.modules.youtube.transcript import get_title, get_transcript
 
 FRIENDLY_ERRORS = {
@@ -38,7 +38,7 @@ def fail(item_id, message):
     )
 
 
-def process_item(item_id):
+def process_youtube_item(item_id):
     try:
         item = items_collection.find_one({"_id": item_id})
         if not item:
@@ -51,7 +51,7 @@ def process_item(item_id):
         video_id = item["source_id"]
         segments = get_transcript(video_id)
         text = " ".join(s["text"] for s in segments)
-        result = analyze(text)
+        result = analyze_youtube_transcript(text)
 
         last = segments[-1]
         fields = {
@@ -86,3 +86,4 @@ def process_item(item_id):
     except Exception as e:
         name = type(e).__name__
         fail(item_id, FRIENDLY_ERRORS.get(name, f"Processing failed ({name})"))
+        raise

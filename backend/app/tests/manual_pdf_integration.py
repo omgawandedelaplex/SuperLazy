@@ -10,9 +10,9 @@ def main():
 
     from bson import ObjectId
 
-    from app.db.mongodb import items_collection
-    from app.modules.pdf.processor import extract_pdf_pages
-    from app.storage.r2 import download_pdf
+    from app.infrastructure.database.mongodb import items_collection
+    from app.modules.pdf.extraction import extract_pdf_pages
+    from app.infrastructure.storage.r2 import download_pdf
 
     item = items_collection.find_one(
         {"_id": ObjectId(item_id), "type": "pdf"}

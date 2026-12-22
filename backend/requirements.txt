@@ -86,6 +86,7 @@ python-dotenv==1.2.4
 python-multipart==0.0.33
 pypdf
 PyYAML==6.0.3
+aio-pika
 qdrant-client==1.15.1
 regex==2026.12.10
 requests==2.34.2

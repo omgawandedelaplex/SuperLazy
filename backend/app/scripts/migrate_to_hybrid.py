@@ -2,7 +2,7 @@
 from fastembed import SparseTextEmbedding
 from qdrant_client import models
 
-from app.db.qdrant import (
+from app.infrastructure.database.qdrant import (
     client,
     COLLECTION_NAME,
     HYBRID_COLLECTION_NAME

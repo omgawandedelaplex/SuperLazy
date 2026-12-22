@@ -3,7 +3,7 @@ from bson import ObjectId
 import jwt
 from bson.errors import InvalidId
 from app.core.security import decode_access_token
-from app.db.mongodb import users_collection
+from app.infrastructure.database.mongodb import users_collection
 
 
 

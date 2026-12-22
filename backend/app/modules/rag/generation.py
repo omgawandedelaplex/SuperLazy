@@ -8,7 +8,7 @@ from langchain_groq import ChatGroq
 from app.modules.rag.prompt import build_system_prompt
 from app.modules.rag.history import get_history, save_turn
 from app.modules.rag.retrieval import search_chunks
-from app.db.mongodb import items_collection
+from app.infrastructure.database.mongodb import items_collection
 from app.core.permissions import require_organization_member
 
 

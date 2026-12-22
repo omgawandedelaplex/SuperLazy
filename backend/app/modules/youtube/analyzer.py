@@ -31,7 +31,7 @@ def get_chain():
     return prompt | llm.with_structured_output(ItemAnalysis)
 
 
-def analyze(text):
+def analyze_youtube_transcript(text):
     text = (text or "").strip()
     if len(text) < 200:
         raise TextTooShort()

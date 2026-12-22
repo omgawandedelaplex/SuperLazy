@@ -1,7 +1,7 @@
 """Manual live-R2 diagnostic; intentionally excluded from pytest discovery."""
 
 from io import BytesIO
-from app.storage.r2 import upload_pdf, r2_client, BUCKET_NAME
+from app.infrastructure.storage.r2 import upload_pdf, r2_client, BUCKET_NAME
 
 pdf_content = BytesIO(b"%PDF-1.4\nTest PDF content")
 
