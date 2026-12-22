@@ -1,21 +1,24 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import api from "../api/api";
+import api from "../../../api/api";
+import { useAuth } from "../../../context/useAuth";
 import AuthLayout, {
   ErrorMessage,
   Field,
   PasswordField,
   SubmitButton,
   getErrorMessage,
-} from "./AuthLayout";
+} from "../../../components/layout/AuthLayout";
 
-function Signup() {
+const SIGNUP_PATH = "/signup"; // change if your signup route is different
+
+function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
+  const { setUser } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -24,8 +27,10 @@ function Signup() {
     setSubmitting(true);
 
     try {
-      await api.post("/register", { full_name: fullName, email, password });
-      navigate("/login", { replace: true });
+      await api.post("/login", { email, password });
+      const me = await api.get("/me");
+      setUser(me.data);
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(getErrorMessage(err));
       setSubmitting(false);
@@ -34,29 +39,18 @@ function Signup() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Start asking questions about your videos."
+      title="Welcome back"
+      subtitle="Sign in to chat with your videos."
       footer={
         <>
-          Already have an account?{" "}
-          <Link to="/login" className="font-medium text-teal-700 hover:underline">
-            Sign in
+          New to SecondBrain?{" "}
+          <Link to={SIGNUP_PATH} className="font-medium text-teal-700 hover:underline">
+            Create an account
           </Link>
         </>
       }
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <Field
-          label="Full name"
-          id="full-name"
-          type="text"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="Your name"
-          autoComplete="name"
-          required
-          autoFocus
-        />
         <Field
           label="Email"
           id="email"
@@ -66,26 +60,25 @@ function Signup() {
           placeholder="you@example.com"
           autoComplete="email"
           required
+          autoFocus
         />
         <PasswordField
           id="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Create a password"
-          autoComplete="new-password"
-          minLength={8}
-          hint="Use at least 8 characters."
+          placeholder="Your password"
+          autoComplete="current-password"
           required
         />
 
         <ErrorMessage>{error}</ErrorMessage>
 
         <SubmitButton loading={submitting}>
-          {submitting ? "Creating account..." : "Create account"}
+          {submitting ? "Signing in..." : "Sign in"}
         </SubmitButton>
       </form>
     </AuthLayout>
   );
 }
 
-export default Signup;
+export default Login;

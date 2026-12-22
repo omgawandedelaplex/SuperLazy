@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import ChatMessage from "./ChatMessage";
-import api from "../../api/api";
+import api from "../../../api/api";
 
 const SUGGESTIONS = [
   "Summarize my latest video",
@@ -109,8 +109,7 @@ function Composer({ input, setInput, onSend, loading, inputRef }) {
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Ask about your videos..."
-        aria-label="Your question"
+        placeholder="Ask anything about your saved content..."
         disabled={loading}
         className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[16px] text-gray-900 outline-none placeholder:text-gray-400 disabled:opacity-60"
       />

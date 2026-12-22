@@ -1,6 +1,6 @@
 import "remixicon/fonts/remixicon.css";
 import { Link } from "react-router-dom";
-import StatusLabel from "./StatusLabel";
+import StatusLabel from "../../../components/common/StatusLabel";
 
 const TYPE_ICONS = {
   youtube: "ri-youtube-line",

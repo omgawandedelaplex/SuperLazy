@@ -1,11 +1,11 @@
-import Login from "./components/Login";
-import Navbar from "./components/Navbar";
+import Login from "./features/auth/pages/Login";
+import Navbar from "./components/layout/Navbar";
 import { Route, Routes } from "react-router-dom";
-import Dashboard from "./components/Dashboard";
-import ProtectedRoutes from "./components/ProtectedRoutes";
-import Signup from "./components/Signup";
-import ItemDetail from "./components/ItemDetail";
-import ChatPage from "./components/pages/ChatPage";
+import Dashboard from "./features/dashboard/pages/Dashboard";
+import ProtectedRoutes from "./routes/ProtectedRoutes";
+import Signup from "./features/auth/pages/Signup";
+import ItemDetail from "./features/items/components/ItemDetail";
+import ChatPage from "./features/chat/pages/ChatPage";
 
 function App() {
   return (

@@ -1,10 +1,21 @@
+
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import api from "../api/api";
-import StatusLabel from "../components/StatusLabel";
+import api from "../../../api/api";
+import StatusLabel from "../../../components/common/StatusLabel";
+import { useWorkspace } from "../../../context/useWorkspace";
 
-const TYPE_LABELS = { youtube: "YouTube", article: "Article", note: "Note" };
-const SOURCE_LABELS = { youtube: "Watch on YouTube", article: "Read original" };
+const TYPE_LABELS = {
+  youtube: "YouTube",
+  article: "Article",
+  note: "Note",
+  pdf: "PDF",
+};
+
+const SOURCE_LABELS = {
+  youtube: "Watch on YouTube",
+  article: "Read original",
+};
 
 const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f6b5e]";
@@ -17,20 +28,28 @@ function formatTime(seconds) {
 
 function getYouTubeId(url) {
   if (!url) return null;
+
   try {
     const parsed = new URL(url);
-    if (parsed.hostname.includes("youtu.be")) return parsed.pathname.slice(1) || null;
+
+    if (parsed.hostname.includes("youtu.be")) {
+      return parsed.pathname.slice(1) || null;
+    }
+
     if (parsed.hostname.includes("youtube.com")) {
-      if (parsed.pathname.startsWith("/embed/")) return parsed.pathname.split("/")[2] || null;
+      if (parsed.pathname.startsWith("/embed/")) {
+        return parsed.pathname.split("/")[2] || null;
+      }
+
       return parsed.searchParams.get("v");
     }
   } catch {
     return null;
   }
+
   return null;
 }
 
-/* Whole page fits in the window on desktop. Only the panels inside scroll if needed. */
 function Page({ children }) {
   return (
     <div className="min-h-screen bg-[#f6f5f1] text-stone-900 lg:h-screen lg:overflow-hidden">
@@ -61,25 +80,32 @@ function Media({ youtubeId, item }) {
       </div>
     );
   }
-  return (
-    <img
-      src={item.thumbnail}
-      alt=""
-      className="aspect-video w-full shrink-0 rounded-2xl bg-stone-200 object-cover"
-    />
-  );
+
+  if (item.thumbnail) {
+    return (
+      <img
+        src={item.thumbnail}
+        alt=""
+        className="aspect-video w-full shrink-0 rounded-2xl bg-stone-200 object-cover"
+      />
+    );
+  }
+
+  return null;
 }
 
-/* Transcript opens over the page, so it never makes the page longer. */
 function TranscriptDrawer({ segments, onClose }) {
   const closeRef = useRef(null);
 
   useEffect(() => {
     closeRef.current?.focus();
+
     function onKey(event) {
       if (event.key === "Escape") onClose();
     }
+
     window.addEventListener("keydown", onKey);
+
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
@@ -92,6 +118,7 @@ function TranscriptDrawer({ segments, onClose }) {
         className="absolute inset-0 cursor-default bg-stone-900/30"
         tabIndex={-1}
       />
+
       <aside
         role="dialog"
         aria-modal="true"
@@ -100,6 +127,7 @@ function TranscriptDrawer({ segments, onClose }) {
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 className="text-base font-semibold">Transcript</h2>
+
           <button
             ref={closeRef}
             type="button"
@@ -109,9 +137,13 @@ function TranscriptDrawer({ segments, onClose }) {
             Close
           </button>
         </div>
+
         <ol className="flex-1 space-y-3 overflow-y-auto px-5 py-4 text-sm leading-relaxed">
           {segments.map((segment, index) => (
-            <li key={`${segment.start}-${index}`} className="flex gap-4 text-stone-700">
+            <li
+              key={`${segment.start}-${index}`}
+              className="flex gap-4 text-stone-700"
+            >
               <span className="w-10 shrink-0 tabular-nums text-[#0f6b5e]">
                 {formatTime(segment.start)}
               </span>
@@ -128,7 +160,10 @@ function BulletList({ items }) {
   return (
     <ul className="mt-2 space-y-2">
       {items.map((text, index) => (
-        <li key={`${index}-${text}`} className="flex gap-3 text-sm leading-relaxed text-stone-700">
+        <li
+          key={`${index}-${text}`}
+          className="flex gap-3 text-sm leading-relaxed text-stone-700"
+        >
           <span
             className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-[#0f6b5e]"
             aria-hidden="true"
@@ -142,40 +177,59 @@ function BulletList({ items }) {
 
 function ItemDetail() {
   const { itemId } = useParams();
+  const { activeWorkspaceId, loading: workspaceLoading } = useWorkspace();
+
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [transcriptOpen, setTranscriptOpen] = useState(false);
 
   useEffect(() => {
+    if (workspaceLoading) return;
+
     let active = true;
     let timer;
 
+    setLoading(true);
+    setItem(null);
+    setError("");
+
     async function loadItem() {
       try {
-        const response = await api.get(`/items/${itemId}`);
+        const params = activeWorkspaceId
+          ? { organization_id: activeWorkspaceId }
+          : {};
+
+        const response = await api.get(`/items/${itemId}`, { params });
+
         if (!active) return;
+
         setItem(response.data);
         setError("");
-        // Still being processed: look again in 3 seconds.
+
         if (response.data.status === "processing") {
           timer = setTimeout(loadItem, 3000);
         }
       } catch {
-        if (active) setError("Could not load this item. Please try again.");
+        if (active) {
+          setError("Could not load this item. Please try again.");
+        }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     loadItem();
+
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [itemId]);
+  }, [itemId, activeWorkspaceId, workspaceLoading]);
 
-  if (loading) {
+  if (workspaceLoading || loading) {
     return (
       <Page>
         <p className="mt-6 text-stone-500" role="status">
@@ -201,12 +255,17 @@ function ItemDetail() {
   const meta = [
     TYPE_LABELS[item.type] || item.type,
     item.author,
-    item.duration_seconds != null && `${Math.max(1, Math.round(item.duration_seconds / 60))} min`,
+    item.duration_seconds != null &&
+      `${Math.max(1, Math.round(item.duration_seconds / 60))} min`,
   ].filter(Boolean);
 
-  const youtubeId = item.type === "youtube" ? getYouTubeId(item.url) : null;
+  const youtubeId =
+    item.type === "youtube" ? getYouTubeId(item.url) : null;
+
   const hasMedia = Boolean(youtubeId || item.thumbnail);
-  const showStatus = item.status === "processing" || Boolean(item.error);
+  const showStatus =
+    item.status === "processing" || Boolean(item.error);
+
   const hasTranscript = item.transcript?.length > 0;
 
   const buttonBase = `inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold transition-colors ${FOCUS_RING}`;
@@ -219,9 +278,11 @@ function ItemDetail() {
             <span>{meta.join(" · ")}</span>
             {showStatus && <StatusLabel status={item.status} />}
           </div>
+
           <h1 className="mt-1 line-clamp-2 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
             {item.title}
           </h1>
+
           {item.tags?.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5">
               {item.tags.map((tag) => (
@@ -246,6 +307,7 @@ function ItemDetail() {
               Show transcript
             </button>
           )}
+
           {item.url && (
             <a
               href={item.url}
@@ -270,12 +332,15 @@ function ItemDetail() {
 
       <div
         className={`mt-4 grid gap-4 pb-4 lg:min-h-0 lg:flex-1 ${
-          hasMedia ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "mx-auto w-full max-w-3xl"
+          hasMedia
+            ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
+            : "mx-auto w-full max-w-3xl"
         }`}
       >
         {hasMedia && (
           <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
             <Media youtubeId={youtubeId} item={item} />
+
             {item.note && (
               <section className="rounded-2xl bg-white p-4">
                 <h2 className="text-sm font-semibold">Your note</h2>
@@ -324,7 +389,10 @@ function ItemDetail() {
       </div>
 
       {transcriptOpen && hasTranscript && (
-        <TranscriptDrawer segments={item.transcript} onClose={() => setTranscriptOpen(false)} />
+        <TranscriptDrawer
+          segments={item.transcript}
+          onClose={() => setTranscriptOpen(false)}
+        />
       )}
     </Page>
   );
