@@ -68,7 +68,7 @@ services:
     restart: unless-stopped
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.15.5
     container_name: superlazy-qdrant
     restart: unless-stopped
     volumes:
